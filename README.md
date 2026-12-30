@@ -9,7 +9,7 @@ It runs on one computer, for one owner. Version 1 was a JavaFX desktop app
 ([JVManager](https://github.com/JaydenMontalvo/JVManager)); this is a rewrite as a local
 web app.
 
-![The assistant answering "What am I about to run out of?" with a table of stock, a note that Etsy sales are hidden from it, and a suggestion with Approve and Not now buttons](docs/img/assistant.jpg)
+![The assistant suggesting a price change: the app states exactly what will change, the assistant's reasons sit underneath, and the change shows as approved](docs/img/assistant.png)
 
 ## What it does
 
@@ -33,7 +33,9 @@ web app.
   should I propagate this week?" by calling tools over the shop's database. If something
   should change, it files a suggestion, and the owner approves or declines it.
 
-![Home screen: a one-sentence summary of the last 30 days, plants running low, sales waiting to be matched, overdue and upcoming propagation batches](docs/img/home.jpg)
+![Home screen: a one-sentence summary of the last 30 days, plants running low, sales waiting to be matched, overdue and upcoming propagation batches](docs/img/home.png)
+
+![What to grow next: species scored out of 100 with the reasons behind each score](docs/img/grow-next.png)
 
 ## How the assistant is kept in its place
 
@@ -128,8 +130,10 @@ web/  React + TypeScript                    backend/jvaq/  Python + FastAPI + SQ
   SQL and no ORM. The HTTP layer only validates input and maps errors. All stock changes
   go through one module, and the tests assert after every stock-changing case that each
   plant's stock equals the sum of its ledger entries.
-- **Interface:** no component kit and no chart library. A fixture mode implements every
-  endpoint in the browser, so the interface can be developed without the backend.
+- **Interface:** no component kit and no chart library. Built for an owner who is not a
+  developer: one obvious action per screen, plain words, a getting-started checklist,
+  eased transitions throughout and a reduced-motion mode. A fixture mode implements
+  every endpoint in the browser, so the interface can be developed without the backend.
 - **Assistant:** the model runs through the Claude Code command-line tool using its
   existing sign-in, so the app stores no API key. `AgentRunner` is the seam; tests use a
   scripted runner that calls the real tools.
