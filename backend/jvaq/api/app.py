@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from jvaq import __version__, db
-from jvaq.api import assistant, imports, inventory, reporting, selling
+from jvaq.api import assistant, etsy, imports, inventory, reporting, selling
 from jvaq.assistant.runner import AgentRunner, ClaudeCodeRunner
 from jvaq.clock import Clock
 from jvaq.errors import AppError, Conflict, Invalid, NotFound
@@ -28,6 +28,7 @@ ROUTERS = (
     reporting.router,
     imports.router,
     assistant.router,
+    etsy.router,
 )
 
 _STATUS = {NotFound: 404, Invalid: 400, Conflict: 409}
