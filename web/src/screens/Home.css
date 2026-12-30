@@ -1,0 +1,82 @@
+.home-summary {
+  max-width: 78ch;
+  margin-bottom: 32px;
+  font-size: 16px;
+  line-height: 25px;
+}
+
+.home-summary strong {
+  font-weight: 600;
+}
+
+.home-compare {
+  color: var(--text-muted);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 32px 48px;
+  align-items: start;
+}
+
+.home-list {
+  padding: 0;
+  list-style: none;
+}
+
+.home-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--row);
+  border-bottom: 1px solid var(--line);
+}
+
+.home-list li:first-child {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.home-problem {
+  color: var(--problem);
+  font-weight: 500;
+}
+
+.home-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+}
+
+.home-waiting p {
+  color: var(--text-muted);
+}
+
+.home-waiting strong {
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.home-waiting .button {
+  flex: none;
+}
+
+.home-etsy {
+  margin-top: 40px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 1180px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

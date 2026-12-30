@@ -1,0 +1,47 @@
+.settings {
+  max-width: 720px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.settings-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.settings-text .notice {
+  margin: 0;
+}
+
+.settings-theme {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+}
+
+.settings-theme label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.settings-theme input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.settings-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}

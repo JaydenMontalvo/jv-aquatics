@@ -1,0 +1,65 @@
+/*
+  Design tokens. Greys carry a trace of the accent hue so the interface reads as one
+  material. There is exactly one accent, a deep aquatic green-teal, reserved for primary
+  actions, selection and focus. Status colours are amber and orange-vermilion, never red
+  against green, and are always paired with a word.
+
+  src/styles/tokens.test.ts computes contrast from these values; keep each colour on one
+  line as `--name: oklch(L C H);` so it can read them.
+*/
+
+:root {
+  --bg: oklch(0.985 0.003 195);
+  --surface: oklch(1 0 0);
+  --sunken: oklch(0.965 0.004 195);
+  --line: oklch(0.905 0.005 195);
+  --line-strong: oklch(0.8 0.008 195);
+  --text: oklch(0.24 0.012 200);
+  --text-muted: oklch(0.45 0.012 200);
+  --text-faint: oklch(0.52 0.012 200);
+  --accent: oklch(0.45 0.08 190);
+  --accent-hover: oklch(0.39 0.075 190);
+  --accent-text: oklch(0.42 0.08 190);
+  --on-accent: oklch(0.99 0.005 190);
+  --accent-wash: oklch(0.945 0.025 190);
+  --warn: oklch(0.5 0.11 70);
+  --warn-wash: oklch(0.955 0.04 85);
+  --problem: oklch(0.52 0.16 38);
+  --problem-wash: oklch(0.955 0.025 40);
+  --focus: oklch(0.55 0.11 190);
+  --shadow: 0 8px 28px oklch(0.2 0.02 200 / 0.16), 0 1px 3px oklch(0.2 0.02 200 / 0.1);
+  --backdrop: oklch(0.2 0.02 200 / 0.38);
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius: 4px;
+  --radius-small: 3px;
+  --row: 36px;
+  --control: 30px;
+  --fast: 120ms;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: oklch(0.175 0.008 200);
+  --surface: oklch(0.21 0.009 200);
+  --sunken: oklch(0.15 0.008 200);
+  --line: oklch(0.285 0.01 200);
+  --line-strong: oklch(0.38 0.012 200);
+  --text: oklch(0.93 0.006 200);
+  --text-muted: oklch(0.74 0.01 200);
+  --text-faint: oklch(0.65 0.01 200);
+  --accent: oklch(0.72 0.09 190);
+  --accent-hover: oklch(0.79 0.09 190);
+  --accent-text: oklch(0.79 0.09 190);
+  --on-accent: oklch(0.17 0.02 200);
+  --accent-wash: oklch(0.275 0.035 190);
+  --warn: oklch(0.81 0.12 80);
+  --warn-wash: oklch(0.28 0.04 80);
+  --problem: oklch(0.76 0.14 42);
+  --problem-wash: oklch(0.28 0.045 40);
+  --focus: oklch(0.75 0.1 190);
+  --shadow: 0 8px 28px oklch(0 0 0 / 0.5), 0 1px 3px oklch(0 0 0 / 0.4);
+  --backdrop: oklch(0 0 0 / 0.55);
+  color-scheme: dark;
+}

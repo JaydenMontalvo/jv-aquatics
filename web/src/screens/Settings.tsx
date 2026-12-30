@@ -1,0 +1,295 @@
+import { useState } from 'react'
+import { api } from '../api'
+import { Checkbox, Field, FieldRow } from '../components/Field'
+import { PageHeader, Section } from '../components/PageHeader'
+import { Notice, ResourceView, SkeletonLines } from '../components/States'
+import { StatusWord } from '../components/StatusWord'
+import { useResource } from '../hooks/useResource'
+import { useShop } from '../hooks/useShop'
+import { useSubmit } from '../hooks/useSubmit'
+import type { ThemeChoice } from '../hooks/useTheme'
+import { setThemeChoice, useThemeChoice } from '../hooks/useTheme'
+import { formatDateTime } from '../lib/dates'
+import { formatNumber } from '../lib/units'
+import type { EtsyStatus, Settings as ShopSettings } from '../types'
+import './Settings.css'
+
+const CURRENCIES: [code: string, name: string][] = [
+  ['USD', 'US dollar'],
+  ['CAD', 'Canadian dollar'],
+  ['GBP', 'Pound sterling'],
+  ['EUR', 'Euro'],
+  ['AUD', 'Australian dollar'],
+]
+
+function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (settings: ShopSettings) => void }) {
+  const [name, setName] = useState(settings.shop_name)
+  const [currency, setCurrency] = useState(settings.currency)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const { busy, error, run } = useSubmit()
+  const currencies = CURRENCIES.some(([code]) => code === settings.currency)
+    ? CURRENCIES
+    : [...CURRENCIES, [settings.currency, settings.currency] as [string, string]]
+  const changed = name.trim() !== settings.shop_name || currency !== settings.currency
+
+  return (
+    <form
+      className="settings-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (name.trim() === '') return setNameError('Give the shop a name.')
+        setNameError(null)
+        void run(async () => {
+          onSaved(await api.settings.update({ shop_name: name.trim(), currency }))
+          setSaved(true)
+        })
+      }}
+    >
+      <FieldRow>
+        <Field label="Shop name" error={nameError}>
+          {(control) => (
+            <input
+              {...control}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                setSaved(false)
+              }}
+            />
+          )}
+        </Field>
+        <Field label="Currency" hint="Only changes how amounts are shown.">
+          {(control) => (
+            <select
+              {...control}
+              value={currency}
+              onChange={(event) => {
+                setCurrency(event.target.value)
+                setSaved(false)
+              }}
+            >
+              {currencies.map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label} ({code})
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </FieldRow>
+      <div className="row">
+        <button type="submit" className="button primary" disabled={busy || !changed}>
+          {busy ? 'Saving' : 'Save'}
+        </button>
+        {saved && !changed && (
+          <span className="muted" role="status">
+            Saved.
+          </span>
+        )}
+        {error && (
+          <span className="field-error" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function Etsy({ status, onChange }: { status: EtsyStatus; onChange: (status?: EtsyStatus) => void }) {
+  const { busy, error, run } = useSubmit()
+  const [synced, setSynced] = useState<string | null>(null)
+
+  if (!status.configured) {
+    return (
+      <div className="settings-text">
+        <p>
+          <StatusWord tone="neutral">Not set up</StatusWord>
+        </p>
+        <p>
+          To sync orders straight from Etsy, you first register a Seller App on Etsy's developer site, which gives you a
+          key. Put that key in this app's local config file and restart it; see the README for the steps.
+        </p>
+        <p className="muted">Until then, importing an Etsy order file from the Import screen does the same job.</p>
+      </div>
+    )
+  }
+
+  const connect = () =>
+    void run(async () => {
+      const { authorize_url } = await api.etsy.connect()
+      // Etsy sends the browser back to this screen once access has been approved.
+      window.location.assign(authorize_url)
+      onChange()
+    })
+
+  const sync = () =>
+    void run(async () => {
+      const result = await api.etsy.sync()
+      setSynced(
+        result.rows_imported === 0
+          ? 'Synced. There were no new sales.'
+          : `Synced. ${formatNumber(result.rows_imported)} new ${result.rows_imported === 1 ? 'sale' : 'sales'}${result.rows_unmatched > 0 ? `, ${formatNumber(result.rows_unmatched)} waiting to be matched` : ''}.`,
+      )
+      onChange()
+    })
+
+  return (
+    <div className="settings-text">
+      {status.connected ? (
+        <>
+          <p className="settings-status">
+            <StatusWord tone="ok">Connected</StatusWord>
+            {status.shop_name && <span className="muted"> to the Etsy shop {status.shop_name}</span>}
+          </p>
+          <p className="muted">
+            {status.last_sync_at
+              ? `Last synced ${formatDateTime(status.last_sync_at)}${status.last_sync ? `: ${formatNumber(status.last_sync.rows_imported)} new, ${formatNumber(status.last_sync.rows_duplicate)} already here, ${formatNumber(status.last_sync.rows_unmatched)} needing a match` : ''}.`
+              : 'Not synced yet.'}
+          </p>
+          <div className="row">
+            <button type="button" className="button primary" disabled={busy} onClick={sync}>
+              {busy ? 'Working' : 'Sync now'}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void run(async () => onChange(await api.etsy.disconnect()))}
+            >
+              Disconnect
+            </button>
+            {synced && (
+              <span className="muted" role="status">
+                {synced}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            <StatusWord tone="neutral">Not connected</StatusWord>
+          </p>
+          <p className="muted">
+            Connecting opens Etsy so you can approve access to your shop's orders. After that, new orders can be synced
+            without downloading a file.
+          </p>
+          <div className="row">
+            <button type="button" className="button primary" disabled={busy} onClick={connect}>
+              Connect to Etsy
+            </button>
+          </div>
+        </>
+      )}
+      {error && <Notice tone="problem">{error}</Notice>}
+    </div>
+  )
+}
+
+function AssistantSettings({
+  settings,
+  onSaved,
+}: {
+  settings: ShopSettings
+  onSaved: (settings: ShopSettings) => void
+}) {
+  const { busy, error, run } = useSubmit()
+  const status = useResource('assistant:status', api.assistant.status)
+  return (
+    <div className="settings-text">
+      <p className="settings-status">
+        {status.data ? (
+          status.data.available ? (
+            <StatusWord tone="ok">Ready</StatusWord>
+          ) : (
+            <>
+              <StatusWord tone="warn">Not available</StatusWord>
+              <span className="muted"> {status.data.reason} See the README for how to set it up.</span>
+            </>
+          )
+        ) : (
+          <span className="muted">Checking</span>
+        )}
+      </p>
+      <p className="muted">
+        Model in use: <span className="mono">{settings.assistant_model || 'not set'}</span>
+      </p>
+      <Checkbox
+        label="Let the assistant see Etsy sales records"
+        checked={settings.assistant_can_see_etsy_records}
+        disabled={busy}
+        onChange={(checked) =>
+          void run(async () => onSaved(await api.settings.update({ assistant_can_see_etsy_records: checked })))
+        }
+        hint={
+          <>
+            Off unless you turn it on. Etsy places limits on using data obtained from Etsy with AI systems, so read
+            Etsy's terms and decide for yourself. While this is off, the assistant only sees your stock and in-person
+            sales, and it says so when that matters.
+          </>
+        }
+      />
+      {error && <Notice tone="problem">{error}</Notice>}
+    </div>
+  )
+}
+
+const THEMES: [choice: ThemeChoice, label: string][] = [
+  ['system', 'Match this computer'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+]
+
+function Appearance() {
+  const choice = useThemeChoice()
+  return (
+    <fieldset className="settings-theme">
+      <legend className="visually-hidden">Theme</legend>
+      {THEMES.map(([value, label]) => (
+        <label key={value}>
+          <input type="radio" name="theme" checked={choice === value} onChange={() => setThemeChoice(value)} />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+export function Settings() {
+  const shop = useShop()
+  const settings = useResource('settings', api.settings.get)
+  const etsy = useResource('etsy', api.etsy.status)
+  const saved = (next: ShopSettings) => {
+    settings.setData(next)
+    shop.setSettings(next)
+  }
+
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <div className="stack settings">
+        <Section title="Shop">
+          <ResourceView resource={settings} skeleton={<SkeletonLines lines={3} />}>
+            {(data) => <ShopForm settings={data} onSaved={saved} />}
+          </ResourceView>
+        </Section>
+        <Section title="Etsy connection">
+          <ResourceView resource={etsy} skeleton={<SkeletonLines lines={3} />}>
+            {(status) => <Etsy status={status} onChange={(next) => (next ? etsy.setData(next) : etsy.reload())} />}
+          </ResourceView>
+        </Section>
+        <Section title="Assistant">
+          <ResourceView resource={settings} skeleton={<SkeletonLines lines={4} />}>
+            {(data) => <AssistantSettings settings={data} onSaved={saved} />}
+          </ResourceView>
+        </Section>
+        <Section title="Appearance">
+          <Appearance />
+        </Section>
+      </div>
+    </>
+  )
+}

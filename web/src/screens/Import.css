@@ -1,0 +1,159 @@
+.import-steps {
+  display: flex;
+  gap: 28px;
+  margin-bottom: 20px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--line-strong);
+  list-style: none;
+  color: var(--text-faint);
+}
+
+.import-steps li .mono {
+  margin-right: 4px;
+}
+
+.import-steps li.done {
+  color: var(--text-muted);
+}
+
+.import-steps li[aria-current='step'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.import-choices {
+  max-width: 860px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.import-choices legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.import-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-bottom-width: 0;
+}
+
+.import-choice:first-of-type {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.import-choice:last-of-type {
+  border-bottom-width: 1px;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.import-choice.chosen {
+  background: var(--accent-wash);
+}
+
+.import-choice input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.import-choice label {
+  font-weight: 600;
+}
+
+.import-choice p {
+  color: var(--text-muted);
+}
+
+.import-where {
+  color: var(--text);
+}
+
+.import-choice .link-button {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.import-file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.import-file label {
+  font-weight: 600;
+}
+
+.import-file input::file-selector-button {
+  height: var(--control);
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.import-filename {
+  margin-bottom: 10px;
+}
+
+.import-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-bottom: 12px;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.import-counts strong {
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.import-rows {
+  max-height: 420px;
+  overflow: auto;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.import-rows thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+}
+
+.import-rows th.num,
+.import-rows td.num {
+  width: 56px;
+  text-align: left;
+}
+
+.import-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.import-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 72ch;
+}

@@ -1,0 +1,51 @@
+.proposal {
+  max-width: 72ch;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.proposal-rejected,
+.proposal-approved {
+  border-left-color: var(--line-strong);
+}
+
+.proposal-failed {
+  border-left-color: var(--problem);
+}
+
+.proposal-kind {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.proposal-summary {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.proposal-why {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.proposal-why span {
+  margin-right: 4px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.proposal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.proposal-outcome {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}

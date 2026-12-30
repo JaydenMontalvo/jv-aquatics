@@ -1,0 +1,35 @@
+.plant-sales {
+  margin-top: 20px;
+  color: var(--text-muted);
+}
+
+.plant-sales strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.plant-notes {
+  max-width: 72ch;
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+  white-space: pre-line;
+}
+
+.plant-history th:nth-child(1),
+.plant-batches th:nth-child(1) {
+  width: 210px;
+}
+
+.plant-history th:nth-child(2) {
+  width: 80px;
+}
+
+.plant-history th:nth-child(3),
+.plant-batches th:nth-child(2) {
+  width: 260px;
+}
+
+.plant-batches th:nth-child(3) {
+  width: 90px;
+}

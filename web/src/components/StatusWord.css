@@ -1,0 +1,44 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.status-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+.status-ok .status-mark {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.status-warn {
+  color: var(--warn);
+}
+
+.status-warn .status-mark {
+  background: var(--warn);
+  transform: rotate(45deg) scale(0.86);
+}
+
+.status-problem {
+  color: var(--problem);
+  font-weight: 500;
+}
+
+.status-problem .status-mark {
+  background: var(--problem);
+}
+
+.status-neutral {
+  color: var(--text-muted);
+}
+
+.status-neutral .status-mark {
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+}

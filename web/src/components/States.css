@@ -1,0 +1,105 @@
+/* Marks loaded content as busy while it refreshes, without adding a box to the layout. */
+.resource {
+  display: contents;
+}
+
+.state {
+  max-width: 60ch;
+  padding: 20px 0 8px;
+}
+
+.state-title {
+  font-weight: 600;
+}
+
+.state-body {
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
+.state-action {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.state-error {
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--problem);
+  border-radius: var(--radius);
+}
+
+.notice {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: var(--accent-wash);
+}
+
+.notice-warn {
+  border-left-color: var(--warn);
+  background: var(--warn-wash);
+}
+
+.notice-problem {
+  border-left-color: var(--problem);
+  background: var(--problem-wash);
+}
+
+.notice .link-button {
+  flex: none;
+  font-size: 13px;
+}
+
+.skeleton-bar {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--line);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-table {
+  display: grid;
+  column-gap: 24px;
+}
+
+.skeleton-cell {
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  border-bottom: 1px solid var(--line);
+}
+
+.skeleton-cell.head {
+  height: 32px;
+  border-bottom-color: var(--line-strong);
+}
+
+.skeleton-cell.head .skeleton-bar {
+  height: 8px;
+  max-width: 72px;
+}
+
+.skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.skeleton-lines .skeleton-bar {
+  height: 12px;
+}

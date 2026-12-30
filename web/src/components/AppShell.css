@@ -1,0 +1,150 @@
+.shell {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -40px;
+  z-index: 10;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+.shell-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 16px 10px 14px;
+  border-right: 1px solid var(--line);
+  background: var(--sunken);
+}
+
+.shell-brand {
+  display: block;
+  margin: 0 0 16px;
+  padding: 4px 8px;
+  color: var(--text);
+}
+
+.shell-brand:hover {
+  text-decoration: none;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.wordmark svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.shell-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-nav li a {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  transition:
+    background-color var(--fast),
+    color var(--fast);
+}
+
+.shell-nav li a:hover {
+  background: var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.shell-nav li a[aria-current='page'] {
+  background: var(--accent-wash);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.shell-note {
+  margin-top: auto;
+  padding: 10px 10px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.shell-content {
+  width: 100%;
+  max-width: 1264px;
+  padding: 28px 32px 72px;
+  outline: none;
+}
+
+/* Between a small laptop and a full desktop the navigation and gutters tighten. */
+@media (max-width: 1180px) {
+  .shell {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+
+  .shell-content {
+    padding: 24px 24px 64px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-nav {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+
+  .shell-brand {
+    flex: none;
+    margin: 0 8px 0 0;
+  }
+
+  .shell-nav ul {
+    flex-direction: row;
+  }
+
+  .shell-note {
+    display: none;
+  }
+
+  .shell-content {
+    padding: 20px 16px 56px;
+  }
+}
