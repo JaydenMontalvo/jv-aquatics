@@ -199,33 +199,59 @@ def _money_to_cents(money: dict[str, Any] | None) -> int:
     return round(amount * 100 / divisor)
 
 
+class BadReceipt(ValueError):
+    """A receipt Etsy returned could not be read. The sync skips it and says so."""
+
+
+def is_a_sale(receipt: dict[str, Any]) -> bool:
+    """Count a receipt only once it is paid for and not cancelled."""
+    if str(receipt.get("status", "")).lower() in ("canceled", "cancelled"):
+        return False
+    return receipt.get("is_paid", True) is not False
+
+
 def receipt_lines(receipt: dict[str, Any]) -> list[dict[str, Any]]:
     """Flatten one receipt into sale lines, keeping no buyer information.
 
-    Cancelled receipts produce no lines. `quantity` is the number of the listing bought;
-    how many units that is comes from the matched listing, not from Etsy.
+    Unpaid and cancelled receipts produce no lines. `quantity` is the number of the
+    listing bought; how many units that is comes from the matched listing, not from
+    Etsy. Raises BadReceipt for anything that is not in the documented shape, so one
+    odd record cannot stop a whole sync or be stored half-understood.
     """
-    if str(receipt.get("status", "")).lower() == "canceled":
-        return []
-    created = int(receipt.get("created_timestamp") or receipt.get("create_timestamp") or 0)
-    sold_at = datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    order_id = str(receipt.get("receipt_id", ""))
-    lines = []
-    for transaction in receipt.get("transactions") or []:
-        transaction_id = str(transaction.get("transaction_id", ""))
-        lines.append(
-            {
-                "external_order_id": order_id,
-                "external_line_id": f"{order_id}-{transaction_id}",  # same form as the CSV importer
-                "external_listing_id": _text(transaction.get("listing_id")),
-                "sku": _text(transaction.get("sku")),
-                "listing_title": str(transaction.get("title") or "").strip(),
-                "quantity": max(1, int(transaction.get("quantity") or 1)),
-                "unit_price_cents": _money_to_cents(transaction.get("price")),
-                "sold_at": sold_at,
-            }
-        )
-    return lines
+    try:
+        if not is_a_sale(receipt):
+            return []
+        created = int(receipt.get("created_timestamp") or receipt.get("create_timestamp"))
+        if not 946684800 <= created <= 4102444800:  # between the years 2000 and 2100
+            raise BadReceipt("the order date is not a real date")
+        sold_at = datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        order_id = _text(receipt.get("receipt_id"))
+        if order_id is None:
+            raise BadReceipt("the order has no id")
+        return [_line(order_id, sold_at, t) for t in receipt.get("transactions") or []]
+    except BadReceipt:
+        raise
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as error:
+        raise BadReceipt(f"not in the expected form ({type(error).__name__})") from None
+
+
+def _line(order_id: str, sold_at: str, transaction: dict[str, Any]) -> dict[str, Any]:
+    transaction_id = _text(transaction.get("transaction_id"))
+    if transaction_id is None:
+        raise BadReceipt("an order line has no id")
+    price = _money_to_cents(transaction.get("price"))
+    if price < 0:
+        raise BadReceipt("an order line has a negative price")
+    return {
+        "external_order_id": order_id,
+        "external_line_id": f"{order_id}-{transaction_id}",  # same form as the CSV importer
+        "external_listing_id": _text(transaction.get("listing_id")),
+        "sku": _text(transaction.get("sku")),
+        "listing_title": str(transaction.get("title") or "").strip(),
+        "quantity": max(1, int(transaction.get("quantity") or 1)),
+        "unit_price_cents": price,
+        "sold_at": sold_at,
+    }
 
 
 def _text(value: Any) -> str | None:

@@ -206,6 +206,9 @@ def record_imported_sale(
     With no `plant_id`, and `auto_match` on, the plant and bundle size are looked up
     from the shop's listings. Imported sales are never refused for lack of stock:
     the shop did sell them, so stock may go negative.
+
+    A sale dated before the plant's stock was last counted does not change stock (see
+    `counted_since`), so bringing in old sales cannot undo a count.
     """
     with transaction(conn):
         if external_line_id is not None:
@@ -259,9 +262,34 @@ def record_imported_sale(
     return {"status": "imported", "sale_id": sale_id}
 
 
+COUNT_REASONS = ("opening", "import", "count_correction")
+
+
+def counted_since(conn: sqlite3.Connection, plant_id: int, sold_at: str) -> bool:
+    """Was this plant's stock counted after the moment a sale happened?
+
+    A count (opening stock, a stock-list import, or a correction after counting the
+    tank) is the owner saying "this is what is there now". Any sale from before that
+    moment is already reflected in the number, so taking it out again would count it
+    twice. This is what makes it safe to import years of past sales into a shop whose
+    current stock has already been entered.
+    """
+    marks = ", ".join("?" for _ in COUNT_REASONS)
+    latest = conn.execute(
+        f"SELECT MAX(created_at) FROM stock_movements WHERE plant_id = ? AND reason IN ({marks})",
+        (plant_id, *COUNT_REASONS),
+    ).fetchone()[0]
+    return latest is not None and sold_at < latest
+
+
 def _take_stock(conn: sqlite3.Connection, clock: Clock, sale_id: int) -> None:
-    """Take an imported, matched sale's units out of stock, allowing a negative result."""
+    """Take an imported, matched sale's units out of stock, allowing a negative result.
+
+    Skipped, leaving `stock_applied` at 0, for a sale older than the plant's last count.
+    """
     sale = conn.execute("SELECT * FROM sales WHERE id = ?", (sale_id,)).fetchone()
+    if counted_since(conn, sale["plant_id"], sale["sold_at"]):
+        return
     stock.apply_movement(
         conn,
         clock,

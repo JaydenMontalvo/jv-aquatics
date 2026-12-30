@@ -16,7 +16,6 @@ and the rest) are in the file but are deliberately never read or stored.
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter
 
 from jvaq.clock import Clock
 from jvaq.services import sales
@@ -32,11 +31,11 @@ from jvaq.services.imports.parsing import (
 )
 
 # Without these a row cannot become a sale.
-REQUIRED = ("Sale Date", "Item Name", "Quantity", "Price", "Order ID")
+REQUIRED = ("Sale Date", "Item Name", "Quantity", "Price", "Order ID", "Transaction ID")
 
 # Used when present. Without `Transaction ID` the line id falls back to the order
 # id, title and a counter; without `Listing ID` and `SKU`, matching is by title only.
-OPTIONAL = ("Transaction ID", "Listing ID", "SKU")
+OPTIONAL = ("Listing ID", "SKU")
 
 # Every other column Etsy documents for this export. Listed so the reader can see
 # they are known and ignored on purpose; none of them is read.
@@ -69,6 +68,7 @@ IGNORED = (
 )
 
 CHANNEL = "etsy"
+ALREADY_COUNTED = "sold before this plant's stock was last counted, so the count stays as it is"
 
 
 def plan(conn: sqlite3.Connection, text: str) -> Plan:
@@ -77,12 +77,11 @@ def plan(conn: sqlite3.Connection, text: str) -> Plan:
     if result.columns_missing:
         return result
 
-    repeats: Counter[tuple[str, str]] = Counter()
     seen: set[str] = set()
     for line, values in table.rows:
         title = values.get("item name", "")
         try:
-            data = _parse_row(values, repeats)
+            data = _parse_row(values)
         except ValueError as error:
             result.rows.append(PlannedRow(line, "invalid", str(error), title or "(no item name)"))
             continue
@@ -108,19 +107,26 @@ def plan(conn: sqlite3.Connection, text: str) -> Plan:
             "SELECT name, unit_name FROM plants WHERE id = ?", (listing["plant_id"],)
         ).fetchone()
         units = data["quantity"] * listing["units_per_sale"]
-        summary = f"{what}: takes {units} {plant['unit_name']}(s) of {plant['name']} from stock"
+        if sales.counted_since(conn, listing["plant_id"], data["date"] + MIDDAY):
+            effect = f"{plant['name']}, {ALREADY_COUNTED}"
+        else:
+            effect = f"takes {units} {plant['unit_name']}(s) of {plant['name']} from stock"
+        summary = f"{what}: {effect}"
         result.rows.append(PlannedRow(line, "ready", None, summary, data))
     return result
 
 
-def _parse_row(values: dict[str, str], repeats: Counter[tuple[str, str]]) -> dict:
+def _parse_row(values: dict[str, str]) -> dict:
     title = values.get("item name", "")
     if not title:
         raise ValueError("Item Name is missing")
     order_id = values.get("order id", "")
     if not order_id:
         raise ValueError("Order ID is missing")
-    data = {
+    transaction_id = values.get("transaction id", "")
+    if not transaction_id:
+        raise ValueError("Transaction ID is missing")
+    return {
         "date": parse_date(values.get("sale date", ""), "Sale Date"),
         "title": title,
         "quantity": parse_int(values.get("quantity", ""), "Quantity", minimum=1),
@@ -128,25 +134,18 @@ def _parse_row(values: dict[str, str], repeats: Counter[tuple[str, str]]) -> dic
         "order_id": order_id,
         "listing_id": values.get("listing id") or None,
         "sku": values.get("sku") or None,
+        "line_id": line_id(order_id, transaction_id),
     }
-    data["line_id"] = line_id(order_id, values.get("transaction id"), title, repeats)
-    return data
 
 
-def line_id(
-    order_id: str, transaction_id: str | None, title: str, repeats: Counter[tuple[str, str]]
-) -> str:
+def line_id(order_id: str, transaction_id: str) -> str:
     """The id that makes a re-import skip a line it has already stored.
 
-    Etsy's transaction id identifies an order line. When the file has none, the nth
-    line with the same title in the same order gets the counter n, which is stable
-    as long as the export lists an order's lines in the same order each time.
+    Etsy's transaction id identifies one line of one order. The Etsy sync builds the
+    same id from the same two numbers (`jvaq.etsy.client.receipt_lines`), so an order
+    that arrives once from a file and once from the sync is stored once.
     """
-    if transaction_id:
-        return f"{order_id}-{transaction_id}"
-    key = (order_id, title.casefold())
-    repeats[key] += 1
-    return f"{order_id}:{title}:{repeats[key]}"
+    return f"{order_id}-{transaction_id}"
 
 
 def _already_imported(conn: sqlite3.Connection, external_line_id: str) -> bool:

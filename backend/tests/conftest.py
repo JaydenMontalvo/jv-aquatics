@@ -6,10 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jvaq import db
+from jvaq.api import app as app_module
 from jvaq.api.app import create_app
 from jvaq.clock import FixedClock
 
 NOW = "2026-06-15T12:00:00Z"
+
+
+@pytest.fixture(autouse=True)
+def _answer_to_the_test_client(monkeypatch):
+    """The test client calls the app "testserver". Count that as a local name in tests."""
+    monkeypatch.setattr(app_module, "LOCAL_HOSTNAMES", {*app_module.LOCAL_HOSTNAMES, "testserver"})
 
 
 @pytest.fixture

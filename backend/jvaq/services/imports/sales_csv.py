@@ -19,6 +19,7 @@ from collections import Counter
 from jvaq.clock import Clock
 from jvaq.services import customers, plants, sales
 from jvaq.services._common import MIDDAY, format_money
+from jvaq.services.imports.etsy_order_items import ALREADY_COUNTED
 from jvaq.services.imports.parsing import (
     Plan,
     PlannedRow,
@@ -76,6 +77,8 @@ def plan(conn: sqlite3.Connection, text: str) -> Plan:
             message = f"No plant named '{data['plant']}': it will wait in the matching queue"
         else:
             status, message = "ready", None
+            if sales.counted_since(conn, plant["id"], data["date"] + MIDDAY):
+                summary += f"; {ALREADY_COUNTED}"
         result.rows.append(PlannedRow(line, status, message, summary, data))
     return result
 

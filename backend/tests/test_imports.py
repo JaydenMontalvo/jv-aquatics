@@ -105,7 +105,10 @@ def test_a_preview_can_be_committed_just_before_it_expires_but_only_once(conn, c
 
 def test_a_file_missing_a_required_column_cannot_be_committed(conn, clock, client):
     make_shop(conn, clock)
-    no_price = b"Sale Date,Item Name,Quantity,Order ID\n06/01/26,Java Moss Portion,1,3001\n"
+    no_price = (
+        b"Sale Date,Item Name,Quantity,Order ID,Transaction ID\n"
+        b"06/01/26,Java Moss Portion,1,3001,1\n"
+    )
 
     body = preview(client, "etsy_order_items", no_price).json()
 
@@ -141,23 +144,103 @@ def test_importing_the_same_etsy_file_twice_imports_nothing_new(conn, clock, cli
     assert_stock_invariant(conn)
 
 
-def test_etsy_file_without_transaction_ids_is_still_idempotent(conn, clock, client):
-    shop = make_shop(conn, clock)
-    # The same item twice in one order: two real lines, told apart by a counter.
+def test_an_etsy_file_must_carry_transaction_ids(conn, clock, client):
+    # The transaction id is what lets a line from a file and the same line from the
+    # Etsy sync be recognised as one sale, so a file without it is refused outright.
+    make_shop(conn, clock)
     content = (
-        "Sale Date,Item Name,Quantity,Price,Order ID\n"
-        "06/01/26,Java Moss Portion,1,7.00,3001\n"
-        "06/01/26,Java Moss Portion,2,7.00,3001\n"
-        "06/02/26,Java Moss Portion,1,7.00,3002\n"
+        "Sale Date,Item Name,Quantity,Price,Order ID\n06/01/26,Java Moss Portion,1,7.00,3001\n"
     )
+    body = preview(client, "etsy_order_items", content).json()
+    assert body["columns_missing"] == ["Transaction ID"] and body["can_commit"] is False
 
-    first = import_file(client, "etsy_order_items", content)
-    second = import_file(client, "etsy_order_items", content)
+    blank = (
+        "Sale Date,Item Name,Quantity,Price,Order ID,Transaction ID\n"
+        "06/01/26,Java Moss Portion,1,7.00,3001,\n"
+    )
+    row = preview(client, "etsy_order_items", blank).json()["rows"][0]
+    assert (row["status"], row["message"]) == ("invalid", "Transaction ID is missing")
 
-    assert (first["rows_imported"], first["rows_duplicate"]) == (3, 0)
-    assert (second["rows_imported"], second["rows_duplicate"]) == (0, 3)
-    assert stock_of(conn, shop["moss"]["id"]) == 10 - 4
+
+def test_an_order_seen_in_a_file_and_then_by_the_etsy_sync_is_stored_once(conn, clock, client):
+    from jvaq.etsy.client import receipt_lines
+    from jvaq.services import sales
+
+    shop = make_shop(conn, clock)
+    content = (
+        "Sale Date,Item Name,Quantity,Price,Order ID,Transaction ID\n"
+        "06/01/26,Java Moss Portion,2,7.00,3200,4100\n"
+    )
+    import_file(client, "etsy_order_items", content)
+    receipt = {
+        "receipt_id": 3200, "status": "Completed", "created_timestamp": 1780315200,
+        "transactions": [{
+            "transaction_id": 4100, "listing_id": 1502, "sku": "JMOSS-1",
+            "title": "Java Moss Portion", "quantity": 2,
+            "price": {"amount": 700, "divisor": 100},
+        }],
+    }  # fmt: skip
+    (line,) = receipt_lines(receipt)
+    outcome = sales.record_imported_sale(conn, clock, channel="etsy", source="etsy_api", **line)
+    assert outcome["status"] == "duplicate"
+    assert stock_of(conn, shop["moss"]["id"]) == 10 - 2
     assert_stock_invariant(conn)
+
+
+class TestOldSalesDoNotUndoACount:
+    """The owner's plan: enter current stock, then bring in years of past sales."""
+
+    STOCK = "name,stock_units,bundle_size\nRotala,100,5\n"
+    HISTORY = "date,plant,quantity,price\n2025-03-01,Rotala,30,6.50\n2025-09-12,Rotala,30,6.50\n"
+
+    def test_history_imported_after_the_count_leaves_stock_alone(self, conn, client):
+        import_file(client, "stock", self.STOCK)
+        body = preview(client, "sales", self.HISTORY).json()
+        assert all("stock was last counted" in row["summary"] for row in body["rows"])
+        result = client.post("/api/imports/commit", json={"token": body["token"]}).json()
+        assert result["rows_imported"] == 2
+        plant = client.get("/api/plants").json()[0]
+        assert plant["stock_units"] == 100
+        saved = client.get("/api/sales").json()
+        assert saved["total"] == 2 and not any(s["stock_applied"] for s in saved["items"])
+        assert_stock_invariant(conn)
+
+    def test_the_history_still_counts_as_sales(self, conn, client):
+        import_file(client, "stock", self.STOCK)
+        import_file(client, "sales", self.HISTORY)
+        overview = client.get("/api/insights/overview?days=730").json()
+        assert overview["bundles"] == 60 and overview["revenue_cents"] == 60 * 650
+
+    def test_a_sale_after_the_count_does_come_out_of_stock(self, conn, clock, client):
+        import_file(client, "stock", self.STOCK)
+        clock.advance(days=3)
+        recent = "date,plant,quantity,price\n2026-06-17,Rotala,4,6.50\n"
+        import_file(client, "sales", recent)
+        assert client.get("/api/plants").json()[0]["stock_units"] == 100 - 4 * 5
+        assert_stock_invariant(conn)
+
+    def test_deleting_an_uncounted_old_sale_does_not_add_stock(self, conn, client):
+        import_file(client, "stock", self.STOCK)
+        import_file(client, "sales", self.HISTORY)
+        sale_id = client.get("/api/sales").json()["items"][0]["id"]
+        assert client.delete(f"/api/sales/{sale_id}").status_code == 204
+        assert client.get("/api/plants").json()[0]["stock_units"] == 100
+        assert_stock_invariant(conn)
+
+    def test_matching_an_old_queued_sale_follows_the_same_rule(self, conn, clock, client):
+        rotala = make_plant(conn, clock, "Rotala", 100)
+        conn.execute(  # counted today
+            "UPDATE stock_movements SET created_at = ? WHERE plant_id = ?",
+            (clock.timestamp(), rotala["id"]),
+        )
+        old = "date,plant,quantity,price\n2025-03-01,Mystery,3,6.50\n"
+        import_file(client, "sales", old)
+        queued = client.get("/api/sales?unmatched=1").json()["items"][0]
+        body = {"plant_id": rotala["id"], "units_per_bundle": 5, "remember": False}
+        matched = client.post(f"/api/sales/{queued['id']}/match", json=body).json()["sale"]
+        assert matched["plant_id"] == rotala["id"] and matched["stock_applied"] is False
+        assert stock_of(conn, rotala["id"]) == 100
+        assert_stock_invariant(conn)
 
 
 def test_etsy_import_never_stores_buyer_names_or_addresses(conn, clock, client):

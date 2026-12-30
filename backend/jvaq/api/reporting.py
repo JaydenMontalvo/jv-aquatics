@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from jvaq.api import schemas
 from jvaq.api.deps import AppClock, Conn
 from jvaq.services import catalog, dashboard, insights, settings
 
 router = APIRouter(prefix="/api")
+
+# A window in days. Bounded so a huge number cannot overflow date arithmetic.
+Days = Annotated[int, Query(ge=1, le=730)]
 
 
 @router.get("/dashboard")
@@ -17,12 +22,12 @@ def get_dashboard(conn: Conn, clock: AppClock) -> dict:
 
 
 @router.get("/insights/overview")
-def overview(conn: Conn, clock: AppClock, days: int = 90) -> dict:
+def overview(conn: Conn, clock: AppClock, days: Days = 90) -> dict:
     return insights.overview(conn, clock, days)
 
 
 @router.get("/insights/stock")
-def stock_insight(conn: Conn, clock: AppClock, days: int = 60) -> dict:
+def stock_insight(conn: Conn, clock: AppClock, days: Days = 60) -> dict:
     return insights.stock_insight(conn, clock, days)
 
 

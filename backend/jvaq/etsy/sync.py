@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -9,7 +10,7 @@ from jvaq.clock import Clock
 from jvaq.db import transaction
 from jvaq.errors import Invalid
 from jvaq.etsy import store
-from jvaq.etsy.client import EtsyClient, EtsyError, receipt_lines
+from jvaq.etsy.client import BadReceipt, EtsyClient, EtsyError, receipt_lines
 from jvaq.services import imports, sales
 
 # Each sync re-reads a few days before the newest sale already stored. Lines that are
@@ -53,6 +54,7 @@ def sync(
         raise Invalid(str(error)) from error
 
     tally = {"imported": 0, "unmatched": 0, "duplicate": 0}
+    problems: list[dict] = []
     total = 0
     with transaction(conn):
         import_id = conn.execute(
@@ -60,7 +62,13 @@ def sync(
             (clock.timestamp(),),
         ).lastrowid
         for receipt in receipts:
-            for line in receipt_lines(receipt):
+            try:
+                lines = receipt_lines(receipt)
+            except BadReceipt as bad:
+                total += 1
+                problems.append({"line": total, "message": f"An order was skipped: {bad}"})
+                continue
+            for line in lines:
                 total += 1
                 outcome = sales.record_imported_sale(
                     conn, clock, channel="etsy", source="etsy_api", import_id=import_id, **line
@@ -68,12 +76,14 @@ def sync(
                 tally[outcome["status"]] += 1
         conn.execute(
             "UPDATE imports SET rows_total = ?, rows_imported = ?, rows_duplicate = ?, "
-            "rows_unmatched = ? WHERE id = ?",
+            "rows_unmatched = ?, rows_invalid = ?, detail = ? WHERE id = ?",
             (
                 total,
                 tally["imported"] + tally["unmatched"],
                 tally["duplicate"],
                 tally["unmatched"],
+                len(problems),
+                json.dumps(problems) if problems else None,
                 import_id,
             ),
         )

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -32,6 +33,14 @@ ROUTERS = (
 )
 
 _STATUS = {NotFound: 404, Invalid: 400, Conflict: 409}
+
+# The names this computer answers to. Requests addressed to anything else are refused.
+LOCAL_HOSTNAMES = {"127.0.0.1", "localhost", "::1"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _hostname(value: str) -> str:
+    return (urlsplit(f"//{value}").hostname or "").lower()
 
 
 def create_app(
@@ -60,6 +69,7 @@ def create_app(
     finally:
         conn.close()
 
+    _add_local_only_guard(app)
     _add_error_handlers(app)
     for router in (*ROUTERS, *extra_routers):
         app.include_router(router)
@@ -72,6 +82,33 @@ def create_app(
 
 def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": message})
+
+
+def _add_local_only_guard(app: FastAPI) -> None:
+    """Refuse requests that did not come from this app's own page on this computer.
+
+    Listening on 127.0.0.1 keeps other machines out, but not other web pages: any page
+    open in the same browser can send requests to a local port. Two checks close that.
+
+    Host must be a local name. A page on another site that has re-pointed its own domain
+    at 127.0.0.1 (DNS rebinding) still sends its own domain in Host, so it is refused.
+
+    A request that changes something must not carry a foreign Origin. Browsers attach
+    Origin to cross-site POSTs, so a form or script on another site cannot approve a
+    suggestion or start a sync. Requests with no Origin (curl, tests) are allowed.
+    """
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        if _hostname(request.headers.get("host", "")) not in LOCAL_HOSTNAMES:
+            return _error(403, "This app only answers on this computer")
+        origin = request.headers.get("origin")
+        foreign = origin is not None and (
+            (urlsplit(origin).hostname or "").lower() not in LOCAL_HOSTNAMES
+        )
+        if request.method not in SAFE_METHODS and foreign:
+            return _error(403, "This request came from another site and was refused")
+        return await call_next(request)
 
 
 def _add_error_handlers(app: FastAPI) -> None:
@@ -93,6 +130,11 @@ def _add_error_handlers(app: FastAPI) -> None:
     def http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:
         return _error(error.status_code, str(error.detail))
 
+    @app.exception_handler(Exception)
+    def unexpected(request: Request, error: Exception) -> JSONResponse:
+        # Keep the promise that every error is JSON, without leaking internals.
+        return _error(500, "Something went wrong on the app's side. Nothing was changed.")
+
 
 def _serve_web_app(app: FastAPI, web_dir: Path) -> None:
     """Serve the built single-page app: real files as they are, anything else index.html."""
@@ -101,7 +143,12 @@ def _serve_web_app(app: FastAPI, web_dir: Path) -> None:
     def web_app(path: str) -> FileResponse:
         if path == "api" or path.startswith("api/"):
             raise StarletteHTTPException(status_code=404, detail="Not found")
-        target = (web_dir / path).resolve()
-        if path and target.is_file() and target.is_relative_to(web_dir):
-            return FileResponse(target)
+        # Decide from the text of the path alone, before asking the filesystem anything.
+        # On Windows a path like //host/share or one holding a backslash or a drive
+        # colon would make the lookup itself reach out to another machine.
+        plain = bool(path) and not path.startswith("/") and "\\" not in path and ":" not in path
+        if plain and ".." not in path.split("/"):
+            target = (web_dir / path).resolve()
+            if target.is_relative_to(web_dir) and target.is_file():
+                return FileResponse(target)
         return FileResponse(web_dir / "index.html")

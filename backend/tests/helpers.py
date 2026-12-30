@@ -7,10 +7,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from jvaq.clock import Clock
+from jvaq.clock import Clock, FixedClock
 from jvaq.services import listings, plants, stock
 
 DATA = Path(__file__).parent / "data"
+
+
+OPENED_AT = "2026-01-01T09:00:00Z"
 
 
 def assert_stock_invariant(conn: sqlite3.Connection) -> None:
@@ -33,7 +36,10 @@ def make_plant(
         "price_cents": 650,
         **fields,
     }
-    return plants.create_plant(conn, clock, data, opening_units=stock_units)
+    # Opening stock is a count, and sales older than a plant's last count do not change
+    # stock. The fixture sales are dated in the weeks before the tests' "now", so the
+    # plants are opened well before them.
+    return plants.create_plant(conn, FixedClock(OPENED_AT), data, opening_units=stock_units)
 
 
 def make_listing(conn: sqlite3.Connection, clock: Clock, plant_id: int, title: str, **fields):
