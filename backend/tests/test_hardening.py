@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import assert_stock_invariant, make_listing, make_plant, stock_of
 
 from jvaq import db
 from jvaq.api.app import create_app
@@ -15,7 +16,6 @@ from jvaq.assistant.runner import TOOL_PREFIX, build_command
 from jvaq.errors import Conflict, Invalid
 from jvaq.etsy.client import BadReceipt, is_a_sale, receipt_lines
 from jvaq.services import plants, sales, settings
-from helpers import assert_stock_invariant, make_listing, make_plant, stock_of
 
 
 @pytest.fixture

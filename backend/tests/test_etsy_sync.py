@@ -8,10 +8,10 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from helpers import all_text, assert_stock_invariant, make_shop, stock_of
 
 from jvaq.api.app import create_app
 from jvaq.etsy import store
-from helpers import all_text, assert_stock_invariant, make_shop, stock_of
 
 
 def receipt(receipt_id, created, *lines, status="Completed"):

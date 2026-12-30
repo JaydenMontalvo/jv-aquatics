@@ -7,6 +7,7 @@ import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import all_text, assert_stock_invariant, make_plant, stock_of
 
 from jvaq.api.app import create_app
 from jvaq.assistant import prompt, proposals, service, tools
@@ -14,7 +15,6 @@ from jvaq.assistant.mcp_server import bind, build_server
 from jvaq.assistant.runner import AgentReply, ScriptedRunner, parse_stream
 from jvaq.errors import Conflict, Invalid, NotFound
 from jvaq.services import plants, sales, settings
-from helpers import all_text, assert_stock_invariant, make_plant, stock_of
 
 
 @pytest.fixture
