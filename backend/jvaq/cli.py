@@ -51,6 +51,23 @@ def _demo(args: argparse.Namespace) -> None:
     print("Demo data created: " + ", ".join(f"{count} {name}" for name, count in counts.items()))
 
 
+def _eval_server(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from jvaq import evalserver
+
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+    evalserver.build_eval_database(args.db, args.now)
+    print(f"Evaluation shop built as of {args.now} in {args.db}")
+    print(f"Assistant endpoint: http://127.0.0.1:{args.port}/v1/chat/completions")
+    uvicorn.run(
+        evalserver.create_eval_app(args.db, args.now),
+        host="127.0.0.1",
+        port=args.port,
+        log_level="warning",
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jvaq", description="JV Aquatics shop helper")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -78,6 +95,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--force", action="store_true", help="delete the data already in the database first"
     )
     demo_command.set_defaults(run=_demo)
+
+    eval_command = commands.add_parser(
+        "eval-server", help="serve the assistant over a frozen demo shop, for evaluation"
+    )
+    eval_command.add_argument("--port", type=int, default=8421)
+    eval_command.add_argument("--now", default="2026-12-15T15:00:00Z")
+    eval_command.add_argument(
+        "--db", type=Path, default=default_db_path().with_name("eval.db"), help="scratch database"
+    )
+    eval_command.set_defaults(run=_eval_server)
 
     args = parser.parse_args(argv)
     try:

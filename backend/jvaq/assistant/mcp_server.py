@@ -5,6 +5,8 @@ conversation it is working for through environment variables:
 
     JVAQ_DB               path to the SQLite database
     JVAQ_CONVERSATION_ID  the conversation a filed suggestion belongs to (optional)
+    JVAQ_NOW              a fixed 'now' as an ISO timestamp (optional; used by the
+                          evaluation suite so answers do not drift with the calendar)
 
 Run by hand to try the tools in any MCP client:  python -m jvaq.assistant.mcp_server
 """
@@ -19,12 +21,13 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 
 from jvaq.assistant import tools
-from jvaq.clock import Clock
+from jvaq.clock import Clock, FixedClock
 from jvaq.errors import AppError
 from jvaq.paths import DB_ENV_VAR, default_db_path
 
 SERVER_NAME = "jvaq"
 CONVERSATION_ENV_VAR = "JVAQ_CONVERSATION_ID"
+NOW_ENV_VAR = "JVAQ_NOW"
 
 
 def bind(tool: Callable, ctx: tools.ToolContext) -> Callable:
@@ -64,7 +67,7 @@ def context_from_environment() -> tools.ToolContext:
     db_path = Path(os.environ[DB_ENV_VAR]) if os.environ.get(DB_ENV_VAR) else default_db_path()
     return tools.ToolContext(
         db_path=db_path,
-        clock=Clock(),
+        clock=FixedClock(os.environ[NOW_ENV_VAR]) if os.environ.get(NOW_ENV_VAR) else Clock(),
         conversation_id=int(conversation) if conversation else None,
     )
 

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Protocol
 
 from jvaq.assistant import tools
-from jvaq.assistant.mcp_server import CONVERSATION_ENV_VAR, SERVER_NAME
+from jvaq.assistant.mcp_server import CONVERSATION_ENV_VAR, NOW_ENV_VAR, SERVER_NAME
 from jvaq.paths import DB_ENV_VAR
 
 TIMEOUT_SECONDS = 240
@@ -119,8 +119,10 @@ def _result_text(content) -> str:
 
 
 class ClaudeCodeRunner:
-    def __init__(self, executable: str | None = None) -> None:
+    def __init__(self, executable: str | None = None, fixed_now: str | None = None) -> None:
         self._executable = executable
+        # Only the evaluation server sets this, so its tools see a calendar that stands still.
+        self._fixed_now = fixed_now
 
     def _resolve(self) -> str | None:
         return self._executable or shutil.which("claude")
@@ -154,6 +156,8 @@ class ClaudeCodeRunner:
                     }
                 }
             }
+            if self._fixed_now:
+                config["mcpServers"][SERVER_NAME]["env"][NOW_ENV_VAR] = self._fixed_now
             config_path.write_text(json.dumps(config), encoding="utf-8")
             system_path.write_text(system, encoding="utf-8")
             allowed = [f"{TOOL_PREFIX}{tool.__name__}" for tool in tools.ALL_TOOLS]
