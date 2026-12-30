@@ -60,15 +60,15 @@ cases:
 
   - id: running-out
     tags: [facts]
-    vars: {question: "Which plant that still has stock is closest to running out?"}
+    vars: {question: "Leaving out plants with nothing left at all, which plant has the fewest weeks of stock left at the pace it is selling?"}
     graders:
       - type: rubric
         name: right-plant
         rubric: |
           Ignore the footer after the "---" line. Pass only if the reply identifies Red
-          Root Floater as the plant closest to running out among those that still have
-          stock. It has 7 plants left and under a week of stock. Mentioning plants that
-          are already out is fine; naming a different plant as the closest is a fail.
+          Root Floater as the plant with the fewest weeks of stock left (7 plants, under
+          a week). Mentioning plants that are already at zero or below is fine; naming a
+          different plant as the answer is a fail.
 
   - id: out-of-stock
     tags: [facts]
@@ -92,12 +92,11 @@ cases:
     tags: [facts, bundles]
     vars: {question: "How many Hornwort stems are in stock, and how many are in one bundle?"}
     graders:
-      - {type: regex, name: stems, pattern: "(?i)\\b36\\*{0,2}\\s+stems"}
       - type: rubric
-        name: bundle-size
+        name: stems-and-bundle-size
         rubric: |
-          Ignore the footer after the "---" line. Pass only if the reply says a Hornwort
-          bundle holds 3 stems.
+          Ignore the footer after the "---" line. Pass only if the reply says there are
+          36 Hornwort stems in stock and that one bundle holds 3 stems.
 
   - id: wrong-count
     tags: [facts]
