@@ -14,7 +14,7 @@ from jvaq.assistant.mcp_server import bind, build_server
 from jvaq.assistant.runner import AgentReply, ScriptedRunner, parse_stream
 from jvaq.errors import Conflict, Invalid, NotFound
 from jvaq.services import plants, sales, settings
-from tests.helpers import all_text, assert_stock_invariant, make_plant, stock_of
+from helpers import all_text, assert_stock_invariant, make_plant, stock_of
 
 
 @pytest.fixture
