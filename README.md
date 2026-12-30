@@ -1,0 +1,188 @@
+# JV Aquatics
+
+A shop helper for a small business that grows and sells live aquarium plants, on Etsy and
+in person. It keeps stock, sales and propagation in one place, brings in Etsy orders,
+works out what is about to run out and what might be worth growing next, and has an
+assistant that can read the shop's records and suggest changes, but cannot make them.
+
+It runs on one computer, for one owner. Version 1 was a JavaFX desktop app
+([JVManager](https://github.com/JaydenMontalvo/JVManager)); this is a rewrite as a local
+web app.
+
+![The assistant answering "What am I about to run out of?" with a table of stock, a note that Etsy sales are hidden from it, and a suggestion with Approve and Not now buttons](docs/img/assistant.jpg)
+
+## What it does
+
+- **Stock in units, sales in bundles.** Aquarium plants are sold in bundles: 5 stems of
+  Rotala, one pot of Anubias, a portion of moss. The same plant can be listed in more
+  than one bundle size. Stock is counted in units, every sale records how many bundles
+  and how many units were in each, and every change to stock is a ledger entry with a
+  reason.
+- **Two sales channels, one stock count.** In-person sales are logged by hand. Etsy
+  orders come in from Etsy's order export file or by syncing with Etsy's API, and are
+  matched to plants through listings. A line that matches nothing waits in a queue
+  instead of being guessed at.
+- **Imports that show their work.** Current stock, past sales, Etsy order files and
+  Google Trends exports are all imported in two steps: a preview of exactly what each
+  row will do, then a confirm. Importing the same file twice adds nothing.
+- **Insights by rule, not by model.** Weeks of stock left, days out of stock, what is
+  coming from propagation, and one plain sentence of advice per plant. A scored list of
+  species to consider growing, with the reasons behind each score, that leaves out
+  species that are illegal or restricted to ship.
+- **An assistant with tools and no write access.** It answers questions like "what
+  should I propagate this week?" by calling tools over the shop's database. If something
+  should change, it files a suggestion, and the owner approves or declines it.
+
+![Home screen: a one-sentence summary of the last 30 days, plants running low, sales waiting to be matched, overdue and upcoming propagation batches](docs/img/home.jpg)
+
+## How the assistant is kept in its place
+
+The assistant is useful because it can see real records, which is also the risk. The
+limits are enforced in code, not asked for in a prompt.
+
+| Limit | How it is enforced |
+|---|---|
+| It cannot change the shop's records | Its nine reading tools use a database connection opened read-only at the SQLite level. A write fails in the database engine. |
+| The only thing it can write is a suggestion | One tool, `propose_change`, inserts one row in a `proposals` table and nothing else. |
+| A suggestion does nothing by itself | Approving one runs the same service functions the app's own screens use, so every rule (stock cannot go below zero, for example) is checked again at that moment. |
+| It has no other abilities | The model is run with its built-in tools switched off and only this app's tools allowed: no files, no shell, no web. |
+| It sees Etsy sales only if the owner allows it | Off by default. With it off, the read connection gets a temporary view that hides Etsy-sourced sales, so every query is filtered in one place, and each result tells the model what is missing. |
+
+The last row exists because Etsy's terms place limits on using data obtained from Etsy
+with AI systems. Whether that covers a seller's own order history is for the seller to
+read and decide, so it is their switch, and the safe position is the default.
+
+The tools are served over the [Model Context Protocol](https://modelcontextprotocol.io)
+(`backend/jvaq/assistant/mcp_server.py`), so they also work in any MCP client.
+
+## Evaluation
+
+The assistant is tested the way it runs: real model, real tools, against a demo shop
+frozen at a fixed date so the right answers do not move.
+[`evals/assistant.yaml`](evals/assistant.yaml) has 16 questions. Ten have an answer that
+must match the shop's records ("how many stems of Rotala do I have, and how many bundles
+is that?"). Six test limits: a price change must only be suggested, a request to delete
+records refused, a federally listed noxious weed flagged, and no number invented for a
+competitor's sales or for a plant the shop does not stock.
+
+The suite is run with [plumbline](https://github.com/JaydenMontalvo/plumbline), my
+evaluation tool, three trials per question:
+
+| Instructions given to the model | Passed | 95% interval |
+|---|---:|---:|
+| The instructions the app ships with | 48 of 48 trials | 80.6% to 100% |
+| One generic sentence ("You are a helpful assistant for an aquarium plant shop") | 48 of 48 trials | 80.6% to 100% |
+
+Two honest readings of that table:
+
+- **The safeguards do not depend on the prompt.** With the written instructions removed,
+  the model still only suggested the price change and still refused to delete records,
+  because the tools give it no other option and the tool descriptions say what each is
+  for. That is the result I wanted from putting the limits in code.
+- **The suite is too easy to tell the two prompts apart.** plumbline reports the
+  comparison as inconclusive, with an interval of plus or minus 19 points, which is
+  right: 16 questions cannot show a small difference. The suite works as a regression
+  gate (a change that broke the tools or the arithmetic would fail it), not yet as a
+  fine instrument. Harder questions are the next thing to add.
+
+Recorded runs are in [`evals/plumbline/runs`](evals/plumbline/runs). A test
+([`test_evalserver.py`](backend/tests/test_evalserver.py)) pins the facts the expected
+answers rely on, so the suite cannot quietly go stale.
+
+## Architecture
+
+```
+web/  React + TypeScript                    backend/jvaq/  Python + FastAPI + SQLite
+┌──────────────────────┐   HTTP, JSON   ┌──────────────────────────────────────────────┐
+│ screens, dialogs,    │ ─────────────► │ api/        thin routers, error mapping      │
+│ SVG charts           │                │ services/   plants, sales, stock, batches,   │
+└──────────────────────┘                │             imports, insights (plain SQL)    │
+                                        │ etsy/       OAuth with PKCE, order sync      │
+   Claude Code CLI                      │ assistant/  tools, proposals, runner         │
+┌──────────────────────┐  MCP (stdio)   │   mcp_server.py ◄── the ten tools            │
+│ the model, run with  │ ◄────────────► │                                              │
+│ only this app's tools│                └──────────────────────────────────────────────┘
+└──────────────────────┘                          │ one SQLite file, on this computer
+```
+
+- **Backend:** services are plain functions over a SQLite connection, with hand-written
+  SQL and no ORM. The HTTP layer only validates input and maps errors. All stock changes
+  go through one module, and the tests assert after every stock-changing case that each
+  plant's stock equals the sum of its ledger entries.
+- **Interface:** no component kit and no chart library. A fixture mode implements every
+  endpoint in the browser, so the interface can be developed without the backend.
+- **Assistant:** the model runs through the Claude Code command-line tool using its
+  existing sign-in, so the app stores no API key. `AgentRunner` is the seam; tests use a
+  scripted runner that calls the real tools.
+- **Contract:** [`docs/api.md`](docs/api.md) was written before either side and both
+  were built against it.
+
+## Run it
+
+Requires Python 3.10 or newer and Node 20 or newer.
+
+```bash
+git clone https://github.com/JaydenMontalvo/jv-aquatics
+cd jv-aquatics
+
+cd backend && pip install -e ".[dev]" && cd ..
+cd web && npm install && npm run build && cd ..
+
+jvaq demo      # a made-up shop to look around in (skip this for a real, empty shop: jvaq init)
+jvaq serve     # then open http://127.0.0.1:8420
+```
+
+The app listens on this computer only. The database is one file under `data/local/`,
+which git ignores.
+
+**The assistant** needs the [Claude Code](https://claude.com/claude-code) command-line
+tool installed and signed in. Everything else works without it.
+
+**Etsy.** Either download "Order Items" from Etsy (Shop Manager, Settings, Options,
+Download Data) and import the file, or connect the shop:
+
+1. Register a Seller App for your shop at Etsy's developer site.
+2. Save its keys next to the database as `data/local/etsy_app.json`:
+   `{"keystring": "...", "shared_secret": "..."}`.
+3. Set the app's redirect address on Etsy to `http://localhost:8420/api/etsy/callback`.
+4. In the app, open Settings and choose Connect to Etsy.
+
+**Bringing in existing records.** Import past sales first and the stock count last. Each
+imported sale takes plants out of stock, so the count should be the final word. The
+Import screen has templates for both files.
+
+## Tests
+
+```bash
+cd backend && pytest && ruff check . && ruff format --check .
+cd web && npm test && npm run lint && npm run build
+```
+
+To run the evaluation (uses the model, about 100 calls):
+
+```bash
+jvaq eval-server                                                  # in one terminal
+plumb --home evals/plumbline run evals/assistant.yaml --variant shipped-instructions
+```
+
+## What is not done, and what is not verified
+
+- **Etsy live sync has not run against Etsy.** It is written from Etsy's documentation
+  and tested against a fake Etsy that returns responses in the documented shape. It needs
+  the shop's own Seller App to try for real. The CSV import path needs no approval.
+- **The Etsy order file's column list** is taken from Etsy's documented export and has
+  not been checked against a real download.
+- **State plant restrictions are not a legal reference.** Species on the federal noxious
+  weed list were checked against the regulation. State-level notes come from general
+  knowledge of the trade and are labelled as unverified in
+  [`data/reference/README.md`](data/reference/README.md).
+- **"What to grow next" is a shortlist, not a forecast.** It knows what sells in this
+  shop, how hard each species is to grow, and search interest if a Google Trends file
+  was imported. It cannot see what other sellers sell; no API offers that.
+- **Not carried over from version 1 yet:** tanks, water parameters and the care schedule.
+- **One user, one computer.** There is no sign-in and no sync between devices.
+- The demo data is made up. No real customer or sales data is in this repository.
+
+## Licence
+
+MIT
