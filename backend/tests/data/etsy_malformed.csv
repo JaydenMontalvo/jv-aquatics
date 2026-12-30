@@ -1,0 +1,7 @@
+Sale Date,Item Name,Quantity,Price,Transaction ID,Listing ID,Order ID,SKU
+06/01/26,"Rotala Rotundifolia, 5 Stems",2,6.50,5001,1501,3101,ROT-5
+not a date,Java Moss Portion,1,7.00,5002,1502,3102,JMOSS-1
+06/02/26,Java Moss Portion,lots,7.00,5003,1502,3103,JMOSS-1
+06/02/26,Java Moss Portion,1,free,5004,1502,3104,JMOSS-1
+06/02/26,,1,7.00,5005,1502,3105,JMOSS-1
+06/04/26,Java Moss Portion,1,7.00,5006,1502,3106,JMOSS-1
