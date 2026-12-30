@@ -63,13 +63,19 @@ class ToolContext:
         return open_read_connection(self.db_path, sees_etsy=sees), sees
 
 
+CHANNEL_WORDS = {"side": "in person", "etsy": "Etsy"}
+
+
 def dollars(value: Any) -> Any:
-    """Replace every `*_cents` field with a `*_usd` one, so the model never does the division."""
+    """Make a result readable: `*_cents` fields become `*_usd`, so the model never does
+    the division, and the stored channel codes become the words the owner uses."""
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
             if key.endswith("_cents"):
                 out[key[: -len("_cents")] + "_usd"] = None if item is None else round(item / 100, 2)
+            elif key == "channel" and item in CHANNEL_WORDS:
+                out[key] = CHANNEL_WORDS[item]
             else:
                 out[key] = dollars(item)
         return out

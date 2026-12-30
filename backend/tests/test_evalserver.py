@@ -37,7 +37,7 @@ class TestFrozenShopFacts:
             "Rotala Rotundifolia", 443.0,
         )  # fmt: skip
         split = {c["channel"]: c["revenue_usd"] for c in overview["by_channel"]}
-        assert split == {"etsy": 1682.0, "side": 545.5}
+        assert split == {"Etsy": 1682.0, "in person": 545.5}
         assert overview["expenses_usd"] == 303.5
 
     def test_stock_facts(self, ctx):

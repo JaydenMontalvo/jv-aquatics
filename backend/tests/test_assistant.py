@@ -63,11 +63,11 @@ class TestReadOnly:
 class TestEtsyVisibility:
     def test_etsy_sales_are_hidden_by_default_and_the_result_says_so(self, ctx, shop):
         overview = tools.shop_overview(ctx)
-        assert [c["channel"] for c in overview["by_channel"]] == ["side"]
+        assert [c["channel"] for c in overview["by_channel"]] == ["in person"]
         assert overview["bundles"] == 2
         assert "Etsy" in overview["visibility_note"]
         by_channel = tools.sales_breakdown(ctx, group_by="channel")
-        assert [row["channel"] for row in by_channel["rows"]] == ["side"]
+        assert [row["channel"] for row in by_channel["rows"]] == ["in person"]
         assert tools.plant_details(ctx, "Rotala")["sales_90d"]["bundles"] == 2
 
     def test_stock_levels_stay_complete_when_etsy_sales_are_hidden(self, ctx, shop):
@@ -77,7 +77,7 @@ class TestEtsyVisibility:
     def test_turning_the_setting_on_shows_etsy_sales_and_drops_the_note(self, ctx, conn, shop):
         settings.update_settings(conn, {"assistant_can_see_etsy_records": True})
         overview = tools.shop_overview(ctx)
-        assert sorted(c["channel"] for c in overview["by_channel"]) == ["etsy", "side"]
+        assert sorted(c["channel"] for c in overview["by_channel"]) == ["Etsy", "in person"]
         assert overview["bundles"] == 6 and "visibility_note" not in overview
 
     def test_the_hidden_view_filters_any_query_not_just_known_ones(self, db_path, shop):
