@@ -45,12 +45,7 @@ export function AdjustStockDialog({ plant, onSaved, onClose }: Props) {
   }
 
   return (
-    <FormDialog
-      title={`Adjust stock for ${plant.name}`}
-      submitLabel="Save adjustment"
-      onSubmit={submit}
-      onClose={onClose}
-    >
+    <FormDialog title={`Adjust stock for ${plant.name}`} submitLabel="Update stock" onSubmit={submit} onClose={onClose}>
       <p>
         There {plant.stock_units === 1 ? 'is' : 'are'} {formatUnits(plant.stock_units, plant.unit_name)} recorded right
         now.

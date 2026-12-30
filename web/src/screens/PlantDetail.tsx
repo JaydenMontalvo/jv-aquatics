@@ -8,10 +8,13 @@ import { PageHeader, Section } from '../components/PageHeader'
 import { PlantStatusWord } from '../components/PlantStatusWord'
 import { ResourceView, SkeletonLines, SkeletonTable } from '../components/States'
 import { StatusWord } from '../components/StatusWord'
+import { StockAmount } from '../components/Ticked'
 import { AdjustStockDialog } from '../dialogs/AdjustStockDialog'
 import { ListingDialog } from '../dialogs/ListingDialog'
 import { PlantFormDialog } from '../dialogs/PlantFormDialog'
 import { useResource } from '../hooks/useResource'
+import { useRowEffects } from '../hooks/useRowEffects'
+import { useToast } from '../hooks/useToast'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { categoryLabel, movementLabel } from '../lib/labels'
 import { formatBundles, formatBundleSize, formatNumber, formatStock, formatUnits, pluralize } from '../lib/units'
@@ -31,7 +34,20 @@ function batchOutcome(batch: Batch, unitName: string): string {
   return batch.expected_ready_on ? `Growing, expected ${formatDate(batch.expected_ready_on)}` : 'Growing'
 }
 
-function Listings({ plant, onOpen }: { plant: PlantDetailData; onOpen: (open: Open) => void }) {
+/** Stands for the newest line of stock history, whose own id is not known until the reload. */
+const NEWEST_CHANGE = -1
+
+type RowClass = (id: number) => string | undefined
+
+function Listings({
+  plant,
+  rowClass,
+  onOpen,
+}: {
+  plant: PlantDetailData
+  rowClass: RowClass
+  onOpen: (open: Open) => void
+}) {
   return (
     <Section
       title="Etsy listings"
@@ -61,7 +77,7 @@ function Listings({ plant, onOpen }: { plant: PlantDetailData; onOpen: (open: Op
           </thead>
           <tbody>
             {plant.listings.map((listing) => (
-              <tr key={listing.id}>
+              <tr key={listing.id} className={rowClass(listing.id)}>
                 <th scope="row" className="wrap-cell">
                   {listing.title}
                 </th>
@@ -128,7 +144,7 @@ function Batches({ plant }: { plant: PlantDetailData }) {
   )
 }
 
-function History({ plant }: { plant: PlantDetailData }) {
+function History({ plant, rowClass }: { plant: PlantDetailData; rowClass: RowClass }) {
   return (
     <Section title="Stock history">
       {plant.movements.length === 0 ? (
@@ -146,8 +162,8 @@ function History({ plant }: { plant: PlantDetailData }) {
             </tr>
           </thead>
           <tbody>
-            {plant.movements.map((movement) => (
-              <tr key={movement.id}>
+            {plant.movements.map((movement, index) => (
+              <tr key={movement.id} className={index === 0 ? rowClass(NEWEST_CHANGE) : undefined}>
                 <td className="nowrap">{formatDateTime(movement.created_at)}</td>
                 <td className="num">
                   {movement.delta_units > 0 ? '+' : '\u2212'}
@@ -180,15 +196,18 @@ export function PlantDetail({ id }: { id: number }) {
   const [open, setOpen] = useState<Open>(null)
   const plant = detail.data
   const close = () => setOpen(null)
-  const saved = () => {
+  const rows = useRowEffects()
+  const toast = useToast()
+  const saved = (text: string) => {
     close()
+    toast.done(text)
     detail.reload()
   }
 
   return (
     <>
       <PageHeader
-        back={<Link to="/plants">Plants</Link>}
+        back={{ to: '/plants', label: 'Plants' }}
         title={plant?.name ?? 'Plant'}
         lead={plant ? [plant.scientific_name, categoryLabel(plant.category)].filter(Boolean).join(' · ') : undefined}
         actions={
@@ -210,7 +229,7 @@ export function PlantDetail({ id }: { id: number }) {
             <div>
               <Facts
                 items={[
-                  { label: 'In stock', value: formatStock(data.stock_units, data.bundle_size, data.unit_name) },
+                  { label: 'In stock', value: <StockAmount plant={data} /> },
                   { label: 'Status', value: <PlantStatusWord plant={data} /> },
                   { label: 'Bundle size', value: formatBundleSize(data.bundle_size, data.unit_name) },
                   {
@@ -258,16 +277,29 @@ export function PlantDetail({ id }: { id: number }) {
               </p>
               {data.notes && <p className="plant-notes">{data.notes}</p>}
             </div>
-            <Listings plant={data} onOpen={setOpen} />
+            <Listings plant={data} rowClass={rows.rowClass} onOpen={setOpen} />
             <Batches plant={data} />
-            <History plant={data} />
+            <History plant={data} rowClass={rows.rowClass} />
           </div>
         )}
       </ResourceView>
-      {plant && open?.kind === 'edit' && <PlantFormDialog plant={plant} onClose={close} onSaved={saved} />}
-      {plant && open?.kind === 'adjust' && <AdjustStockDialog plant={plant} onClose={close} onSaved={saved} />}
+      {plant && open?.kind === 'edit' && (
+        <PlantFormDialog plant={plant} onClose={close} onSaved={() => saved('Plant details saved')} />
+      )}
+      {plant && open?.kind === 'adjust' && (
+        <AdjustStockDialog
+          plant={plant}
+          onClose={close}
+          onSaved={(updated) => {
+            rows.flash(NEWEST_CHANGE)
+            saved(
+              `Stock updated: ${formatStock(updated.stock_units, updated.bundle_size, updated.unit_name).toLowerCase()}`,
+            )
+          }}
+        />
+      )}
       {plant && open?.kind === 'listing' && (
-        <ListingDialog plant={plant} listing={open.listing} onClose={close} onSaved={saved} />
+        <ListingDialog plant={plant} listing={open.listing} onClose={close} onSaved={() => saved('Listing saved')} />
       )}
       {open?.kind === 'remove-listing' && (
         <ConfirmDialog
@@ -276,7 +308,10 @@ export function PlantDetail({ id }: { id: number }) {
           onClose={close}
           onConfirm={async () => {
             await api.listings.remove(open.listing.id)
-            saved()
+            close()
+            toast.done('Listing removed')
+            await rows.leave(open.listing.id)
+            detail.reload()
           }}
         >
           Future Etsy sales of "{open.listing.title}" will wait to be matched by hand. Sales already recorded are not

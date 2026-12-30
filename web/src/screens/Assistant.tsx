@@ -2,6 +2,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../api/errors'
+import { Collapsible } from '../components/Collapsible'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Link } from '../components/Link'
 import { Markdown } from '../components/Markdown'
@@ -10,9 +11,11 @@ import { ProposalBox } from '../components/ProposalBox'
 import { EmptyState, ErrorState, Notice, ResourceView, SkeletonLines } from '../components/States'
 import { navigate } from '../hooks/useLocation'
 import { useResource } from '../hooks/useResource'
+import { useShop } from '../hooks/useShop'
+import { useToast } from '../hooks/useToast'
 import { formatDateTime, formatDayMonth } from '../lib/dates'
-import { sentenceCase, toolLabel } from '../lib/labels'
-import type { AssistantStatus, Conversation, Message, Proposal, ToolCall } from '../types'
+import { describeToolInput, toolLabel } from '../lib/tools'
+import type { AssistantStatus, Conversation, Message, Plant, Proposal, ToolCall } from '../types'
 import './Assistant.css'
 
 const STARTERS = [
@@ -25,53 +28,40 @@ const STARTERS = [
 type Thread = { id: number; messages: Message[] }
 type Pending = { conversationId: number; content: string }
 
-function describeInput(input: unknown): string {
-  if (input === null || input === undefined) return ''
-  if (typeof input !== 'object') return String(input)
-  return Object.entries(input as Record<string, unknown>)
-    .map(
-      ([key, value]) =>
-        `${sentenceCase(key).toLowerCase()}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
-    )
-    .join(', ')
-}
-
-function Trace({ calls }: { calls: ToolCall[] }) {
+function Trace({ calls, plants }: { calls: ToolCall[]; plants: Plant[] }) {
+  const plantName = (id: number) => plants.find((plant) => plant.id === id)?.name
   return (
-    <details className="trace">
-      <summary>
-        How it got this{' '}
-        <span className="faint">
-          ({calls.length} {calls.length === 1 ? 'step' : 'steps'})
-        </span>
-      </summary>
+    <Collapsible
+      summary={`How it got this (${calls.length} ${calls.length === 1 ? 'step' : 'steps'})`}
+      className="trace"
+    >
       <ol>
         {calls.map((call, index) => {
-          const input = describeInput(call.input)
+          const asked = describeToolInput(call.input, plantName)
           return (
             <li key={index}>
               <p>
                 <strong>{toolLabel(call.tool)}</strong>
-                {input && <span className="muted"> ({input})</span>}
-                {call.is_error && <span className="trace-error"> This step failed.</span>}
-                {call.duration_ms !== null && <span className="faint mono"> {call.duration_ms} ms</span>}
+                {asked && <span className="muted"> ({asked})</span>}
+                {call.is_error && <span className="trace-error"> This step did not work.</span>}
               </p>
-              <details>
-                <summary>What came back</summary>
+              <Collapsible summary="Show details" className="trace-details">
                 <pre>{call.output_preview}</pre>
-              </details>
+              </Collapsible>
             </li>
           )
         })}
       </ol>
-    </details>
+    </Collapsible>
   )
 }
 
-function MessageBlock({ message, onProposal }: { message: Message; onProposal: (proposal: Proposal) => void }) {
+type MessageProps = { message: Message; plants: Plant[]; fresh: boolean; onProposal: (proposal: Proposal) => void }
+
+function MessageBlock({ message, plants, fresh, onProposal }: MessageProps) {
   const mine = message.role === 'user'
   return (
-    <article className={mine ? 'message message-user' : 'message'}>
+    <article className={`message${mine ? ' message-user' : ''}${fresh ? ' message-fresh' : ''}`}>
       <header>
         <span className="message-who">{mine ? 'You' : 'Assistant'}</span>
         <time dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
@@ -84,7 +74,7 @@ function MessageBlock({ message, onProposal }: { message: Message; onProposal: (
         {message.proposals.map((proposal) => (
           <ProposalBox key={proposal.id} proposal={proposal} onDecided={onProposal} />
         ))}
-        {message.trace && message.trace.length > 0 && <Trace calls={message.trace} />}
+        {message.trace && message.trace.length > 0 && <Trace calls={message.trace} plants={plants} />}
       </div>
     </article>
   )
@@ -93,7 +83,7 @@ function MessageBlock({ message, onProposal }: { message: Message; onProposal: (
 function Working({ content }: { content: string }) {
   return (
     <>
-      <article className="message message-user">
+      <article className="message message-user message-fresh">
         <header>
           <span className="message-who">You</span>
         </header>
@@ -101,7 +91,7 @@ function Working({ content }: { content: string }) {
           <p>{content}</p>
         </div>
       </article>
-      <article className="message" role="status">
+      <article className="message message-fresh" role="status">
         <header>
           <span className="message-who">Assistant</span>
         </header>
@@ -111,26 +101,22 @@ function Working({ content }: { content: string }) {
             <i />
             <i />
           </span>
-          Looking through your records. This can take a few seconds.
+          Looking at your records
         </div>
       </article>
     </>
   )
 }
 
-function Composer({
-  disabled,
-  busy,
-  draft,
-  onDraft,
-  onSend,
-}: {
+type ComposerProps = {
   disabled: boolean
   busy: boolean
   draft: string
   onDraft: (text: string) => void
   onSend: (text: string) => void
-}) {
+}
+
+function Composer({ disabled, busy, draft, onDraft, onSend }: ComposerProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (draft.trim() !== '' && !busy) onSend(draft.trim())
@@ -140,13 +126,11 @@ function Composer({
   }
   return (
     <form className="composer" onSubmit={submit}>
-      <label htmlFor="assistant-question" className="visually-hidden">
-        Your question
-      </label>
+      <label htmlFor="assistant-question">Your question</label>
       <textarea
         id="assistant-question"
         rows={2}
-        placeholder="Ask about your stock, sales or what to grow"
+        placeholder="For example: what am I about to run out of?"
         value={draft}
         disabled={disabled}
         onChange={(event) => onDraft(event.target.value)}
@@ -172,19 +156,15 @@ function Unavailable({ status }: { status: AssistantStatus }) {
   )
 }
 
-function ConversationList({
-  conversations,
-  currentId,
-  suggestions,
-  pendingCount,
-  onRemove,
-}: {
+type ListProps = {
   conversations: Conversation[]
   currentId: number | null
   suggestions: boolean
   pendingCount: number
   onRemove: (conversation: Conversation) => void
-}) {
+}
+
+function ConversationList({ conversations, currentId, suggestions, pendingCount, onRemove }: ListProps) {
   return (
     <nav className="conversations" aria-label="Conversations">
       <Link to="/assistant" className="button">
@@ -211,7 +191,11 @@ function ConversationList({
                 <span className="conversation-title">{conversation.title}</span>
                 <span className="conversation-date">{formatDayMonth(conversation.created_at)}</span>
               </Link>
-              <button type="button" className="link-button conversation-remove" onClick={() => onRemove(conversation)}>
+              <button
+                type="button"
+                className="link-button quiet conversation-remove"
+                onClick={() => onRemove(conversation)}
+              >
                 Delete<span className="visually-hidden"> conversation: {conversation.title}</span>
               </button>
             </li>
@@ -222,7 +206,7 @@ function ConversationList({
   )
 }
 
-function Suggestions({ onChanged }: { onChanged: () => void }) {
+function Suggestions({ onDecided }: { onDecided: (proposal: Proposal) => void }) {
   const proposals = useResource('proposals:pending', api.proposals.pending)
   const [decided, setDecided] = useState<Record<number, Proposal>>({})
   return (
@@ -247,7 +231,7 @@ function Suggestions({ onChanged }: { onChanged: () => void }) {
                     proposal={decided[proposal.id] ?? proposal}
                     onDecided={(next) => {
                       setDecided((current) => ({ ...current, [next.id]: next }))
-                      onChanged()
+                      onDecided(next)
                     }}
                   />
                 ))}
@@ -263,20 +247,23 @@ function Suggestions({ onChanged }: { onChanged: () => void }) {
 type Props = { conversationId: number | null; suggestions: boolean }
 
 export function Assistant({ conversationId, suggestions }: Props) {
+  const { counts, refreshCounts } = useShop()
+  const toast = useToast()
   const status = useResource('assistant:status', api.assistant.status)
   const conversations = useResource('assistant:conversations', api.assistant.conversations)
-  const pendingProposals = useResource('proposals:count', api.proposals.pending)
+  const plants = useResource('plants:all', () => api.plants.list(true))
   const [thread, setThread] = useState<Thread | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [reloads, setReloads] = useState(0)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [sendError, setSendError] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [removing, setRemoving] = useState<Conversation | null>(null)
+  // Messages that arrived in this visit ease in; ones loaded from history just appear.
+  const [freshIds, setFreshIds] = useState<number[]>([])
   // A conversation that was just created here has nothing to fetch yet, and fetching it
   // would race with the first message being sent.
   const localThreadId = useRef<number | null>(null)
-  const endRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (conversationId === null) {
@@ -304,11 +291,12 @@ export function Assistant({ conversationId, suggestions }: Props) {
 
   const messageCount = thread?.messages.length ?? 0
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
+    // Scroll the conversation itself, never the page, so the question box stays put.
+    const scroller = scrollRef.current
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
   }, [messageCount, pending])
 
   const send = async (content: string) => {
-    setSendError(null)
     setDraft('')
     let id = conversationId
     try {
@@ -321,14 +309,15 @@ export function Assistant({ conversationId, suggestions }: Props) {
       const target = id
       setPending({ conversationId: target, content })
       const exchange = await api.assistant.send(target, content)
+      setFreshIds((ids) => [...ids, exchange.assistant.id])
       setThread((current) =>
         current?.id === target
           ? { id: target, messages: [...current.messages, exchange.user, exchange.assistant] }
           : current,
       )
-      if (exchange.assistant.proposals.length > 0) pendingProposals.reload()
+      if (exchange.assistant.proposals.length > 0) refreshCounts()
     } catch (error) {
-      setSendError(errorMessage(error))
+      toast.problem(`Your question was not answered. ${errorMessage(error)}`)
       setDraft(content)
     } finally {
       setPending(null)
@@ -336,7 +325,7 @@ export function Assistant({ conversationId, suggestions }: Props) {
     }
   }
 
-  const updateProposal = (proposal: Proposal) => {
+  const decided = (proposal: Proposal) => {
     setThread(
       (current) =>
         current && {
@@ -347,37 +336,42 @@ export function Assistant({ conversationId, suggestions }: Props) {
           })),
         },
     )
-    pendingProposals.reload()
+    if (proposal.status === 'approved') toast.done('Suggestion approved and applied')
+    else if (proposal.status === 'rejected') toast.done('Suggestion set aside. Nothing was changed')
+    else toast.problem(`The suggestion could not be applied. ${proposal.result ?? ''}`)
+    refreshCounts()
+    plants.reload()
   }
 
   const available = status.data?.available ?? false
   const isWorking = pending !== null && pending.conversationId === conversationId
   const isEmpty = !isWorking && (conversationId === null || thread?.messages.length === 0)
+  const plantList = plants.data ?? []
 
   return (
     <>
       <PageHeader
         title="Assistant"
-        lead="Ask questions about your own records in plain words. It reads your stock and sales, and can suggest changes for you to approve."
+        lead="Ask about your shop in your own words. It reads your stock and sales and can suggest changes, which only happen if you approve them."
       />
       <div className="assistant">
-        <ResourceView resource={conversations} skeleton={<SkeletonLines lines={6} />}>
+        <ResourceView resource={conversations} skeleton={<SkeletonLines lines={6} />} className="assistant-side">
           {(list) => (
             <ConversationList
               conversations={list}
               currentId={conversationId}
               suggestions={suggestions}
-              pendingCount={pendingProposals.data?.length ?? 0}
+              pendingCount={counts.suggestions}
               onRemove={setRemoving}
             />
           )}
         </ResourceView>
 
         {suggestions ? (
-          <Suggestions onChanged={pendingProposals.reload} />
+          <Suggestions onDecided={decided} />
         ) : (
           <section className="chat" aria-label="Conversation">
-            <div className="chat-scroll" aria-live="polite">
+            <div className="chat-scroll" ref={scrollRef}>
               {status.data && !status.data.available && <Unavailable status={status.data} />}
               {status.error !== null && status.data === undefined && (
                 <ErrorState error={status.error} onRetry={status.reload} />
@@ -385,16 +379,22 @@ export function Assistant({ conversationId, suggestions }: Props) {
               {loadError !== null && <ErrorState error={loadError} onRetry={() => setReloads((count) => count + 1)} />}
               {conversationId !== null && thread === null && loadError === null && <SkeletonLines lines={6} />}
               {thread?.messages.map((message) => (
-                <MessageBlock key={message.id} message={message} onProposal={updateProposal} />
+                <MessageBlock
+                  key={message.id}
+                  message={message}
+                  plants={plantList}
+                  fresh={freshIds.includes(message.id)}
+                  onProposal={decided}
+                />
               ))}
               {isWorking && pending && <Working content={pending.content} />}
               {isEmpty && available && (
                 <div className="starters">
-                  <p className="muted">Ask anything about the shop, or start with one of these:</p>
+                  <p className="muted">Not sure what to ask? Press one of these:</p>
                   <ul>
                     {STARTERS.map((question) => (
                       <li key={question}>
-                        <button type="button" className="link-button" onClick={() => void send(question)}>
+                        <button type="button" className="button" onClick={() => void send(question)}>
                           {question}
                         </button>
                       </li>
@@ -402,12 +402,6 @@ export function Assistant({ conversationId, suggestions }: Props) {
                   </ul>
                 </div>
               )}
-              {sendError && (
-                <Notice tone="problem" onDismiss={() => setSendError(null)}>
-                  Your question was not answered. {sendError}
-                </Notice>
-              )}
-              <div ref={endRef} />
             </div>
             <Composer
               disabled={!available}
@@ -427,11 +421,12 @@ export function Assistant({ conversationId, suggestions }: Props) {
           onConfirm={async () => {
             await api.assistant.removeConversation(removing.id)
             setRemoving(null)
+            toast.done('Conversation deleted')
             conversations.reload()
             if (removing.id === conversationId) navigate('/assistant')
           }}
         >
-          "{removing.title}" will be removed. Changes you approved from it stay in place.
+          "{removing.title}" will be removed from this list. Changes you approved from it stay in place.
         </ConfirmDialog>
       )}
     </>

@@ -7,6 +7,7 @@ import { StatusWord } from '../components/StatusWord'
 import { useResource } from '../hooks/useResource'
 import { useShop } from '../hooks/useShop'
 import { useSubmit } from '../hooks/useSubmit'
+import { useToast } from '../hooks/useToast'
 import type { ThemeChoice } from '../hooks/useTheme'
 import { setThemeChoice, useThemeChoice } from '../hooks/useTheme'
 import { formatDateTime } from '../lib/dates'
@@ -27,6 +28,7 @@ function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (set
   const [currency, setCurrency] = useState(settings.currency)
   const [nameError, setNameError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const toast = useToast()
   const { busy, error, run } = useSubmit()
   const currencies = CURRENCIES.some(([code]) => code === settings.currency)
     ? CURRENCIES
@@ -44,6 +46,7 @@ function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (set
         void run(async () => {
           onSaved(await api.settings.update({ shop_name: name.trim(), currency }))
           setSaved(true)
+          toast.done('Settings saved')
         })
       }}
     >
@@ -81,7 +84,7 @@ function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (set
       </FieldRow>
       <div className="row">
         <button type="submit" className="button primary" disabled={busy || !changed}>
-          {busy ? 'Saving' : 'Save'}
+          {busy ? 'Saving' : 'Save settings'}
         </button>
         {saved && !changed && (
           <span className="muted" role="status">
@@ -196,6 +199,7 @@ function AssistantSettings({
   settings: ShopSettings
   onSaved: (settings: ShopSettings) => void
 }) {
+  const toast = useToast()
   const { busy, error, run } = useSubmit()
   const status = useResource('assistant:status', api.assistant.status)
   return (
@@ -214,15 +218,15 @@ function AssistantSettings({
           <span className="muted">Checking</span>
         )}
       </p>
-      <p className="muted">
-        Model in use: <span className="mono">{settings.assistant_model || 'not set'}</span>
-      </p>
       <Checkbox
         label="Let the assistant see Etsy sales records"
         checked={settings.assistant_can_see_etsy_records}
         disabled={busy}
         onChange={(checked) =>
-          void run(async () => onSaved(await api.settings.update({ assistant_can_see_etsy_records: checked })))
+          void run(async () => {
+            onSaved(await api.settings.update({ assistant_can_see_etsy_records: checked }))
+            toast.done(checked ? 'The assistant can now see Etsy sales' : 'Etsy sales are hidden from the assistant')
+          })
         }
         hint={
           <>

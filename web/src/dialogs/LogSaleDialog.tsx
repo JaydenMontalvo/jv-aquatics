@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { api } from '../api'
 import { FormDialog } from '../components/Dialog'
 import { Field, FieldRow } from '../components/Field'
+import { MoneyInput } from '../components/MoneyInput'
 import { Money } from '../components/Money'
 import { dateToTimestamp, isValidDateString, todayString } from '../lib/dates'
 import { parseWhole } from '../lib/forms'
 import { sentenceCase } from '../lib/labels'
 import { centsToInput, parseMoney } from '../lib/money'
-import { formatUnits, pluralize } from '../lib/units'
+import { formatBundles, formatUnits, pluralize } from '../lib/units'
 import type { Customer, Plant, Sale } from '../types'
 
 type Props = { plants: Plant[]; customers: Customer[]; onSaved: (sale: Sale) => void; onClose: () => void }
@@ -108,22 +109,19 @@ export function LogSaleDialog({ plants, customers, onSaved, onClose }: Props) {
           )}
         </Field>
         <Field label="Price per bundle" error={errors.price}>
-          {(control) => (
-            <input
-              {...control}
-              className="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          )}
+          {(control) => <MoneyInput {...control} value={price} onChange={setPrice} />}
         </Field>
       </FieldRow>
       {plant && unitsNeeded !== null && priceCents !== null && bundles !== null && (
-        <p className="small">
-          Takes {formatUnits(unitsNeeded, plant.unit_name)} out of stock, leaving{' '}
-          {formatUnits(plant.stock_units - unitsNeeded, plant.unit_name)}. Total <Money cents={bundles * priceCents} />.
+        <p className="dialog-sum" role="status">
+          {bundleSize !== null && bundleSize > 1
+            ? `${formatBundles(bundles)} of ${formatUnits(bundleSize, plant.unit_name)} = ${formatUnits(unitsNeeded, plant.unit_name)}`
+            : formatUnits(unitsNeeded, plant.unit_name)}
+          ; {formatUnits(Math.max(plant.stock_units - unitsNeeded, 0), plant.unit_name)} will be left. Total{' '}
+          <strong>
+            <Money cents={bundles * priceCents} />
+          </strong>
+          .
         </p>
       )}
       <FieldRow>

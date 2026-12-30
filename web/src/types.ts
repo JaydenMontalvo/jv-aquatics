@@ -282,6 +282,8 @@ export type Proposal = {
   message_id: number | null
   kind: 'adjust_stock' | 'set_price' | 'set_low_stock' | 'start_propagation' | 'add_plant_note'
   payload: Record<string, unknown>
+  /** What approving would do, written by the app from the payload with before and after values. */
+  change: string
   summary: string
   rationale: string
   status: 'pending' | 'approved' | 'rejected' | 'failed'

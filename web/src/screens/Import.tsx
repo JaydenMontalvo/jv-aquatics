@@ -1,13 +1,16 @@
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { useRef, useState } from 'react'
 import { api } from '../api'
+import { CheckIcon } from '../components/icons'
 import { Link } from '../components/Link'
 import { PageHeader, Section } from '../components/PageHeader'
 import { Notice, ResourceView, SkeletonTable } from '../components/States'
 import type { Tone } from '../components/StatusWord'
 import { StatusWord } from '../components/StatusWord'
 import { useResource } from '../hooks/useResource'
+import { useShop } from '../hooks/useShop'
 import { useSubmit } from '../hooks/useSubmit'
+import { useToast } from '../hooks/useToast'
 import { formatDateTime } from '../lib/dates'
 import { downloadText } from '../lib/forms'
 import { importKindLabel } from '../lib/labels'
@@ -50,6 +53,15 @@ const CHOICES: Choice[] = [
   },
 ]
 
+/** What to do when a file is missing columns, which depends on where the file comes from. */
+const MISSING_ADVICE: Record<ImportKind, string> = {
+  stock: 'Go back and check you picked the right kind of file, or compare it with the template.',
+  sales: 'Go back and check you picked the right kind of file, or compare it with the template.',
+  etsy_order_items:
+    'An Etsy order file always has these. Download the Order Items file from Etsy again and use it exactly as it comes.',
+  google_trends: 'Use the file from the download button on the Interest over time chart, exactly as it comes.',
+}
+
 const ROW_STATUS: Record<ImportRowStatus, [Tone, string]> = {
   ready: ['ok', 'Ready'],
   duplicate: ['neutral', 'Already imported'],
@@ -57,19 +69,29 @@ const ROW_STATUS: Record<ImportRowStatus, [Tone, string]> = {
   invalid: ['problem', 'Problem'],
 }
 
-function Steps({ current }: { current: 1 | 2 | 3 }) {
-  const steps = ['Choose a file', 'Check the preview', 'Done']
+function Stepper({ current }: { current: 1 | 2 | 3 }) {
+  const steps = ['Choose a file', 'Check it', 'Done']
   return (
-    <ol className="import-steps">
-      {steps.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index + 1 === current ? 'step' : undefined}
-          className={index + 1 < current ? 'done' : undefined}
-        >
-          <span className="mono">{index + 1}</span> {label}
-        </li>
-      ))}
+    <ol className="stepper" style={{ '--progress': (current - 1) / (steps.length - 1) } as CSSProperties}>
+      {steps.map((label, index) => {
+        const number = index + 1
+        return (
+          <li
+            key={label}
+            aria-current={number === current ? 'step' : undefined}
+            className={number < current ? 'done' : undefined}
+          >
+            <span className="stepper-dot" aria-hidden="true">
+              {number < current ? <CheckIcon /> : number}
+            </span>
+            <span>
+              <span className="visually-hidden">Step {number}: </span>
+              {label}
+              {number < current && <span className="visually-hidden"> (done)</span>}
+            </span>
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -94,6 +116,10 @@ function ChooseFile({ onPreview }: { onPreview: (preview: ImportPreview) => void
 
   return (
     <form onSubmit={submit} noValidate>
+      <Notice>
+        You can bring these in in any order. A sale from before you last counted a plant does not change its stock,
+        because your count already includes it.
+      </Notice>
       <fieldset className="import-choices">
         <legend>What are you importing?</legend>
         {CHOICES.map((choice) => (
@@ -141,7 +167,7 @@ function ChooseFile({ onPreview }: { onPreview: (preview: ImportPreview) => void
       </div>
       {error && <Notice tone="problem">The file could not be read. {error}</Notice>}
       <button type="submit" className="button primary" disabled={busy}>
-        {busy ? 'Reading the file' : 'Preview'}
+        {busy ? 'Reading the file' : 'Check this file'}
       </button>
     </form>
   )
@@ -168,8 +194,7 @@ function Preview({
         <Notice tone="problem">
           This does not look like the right kind of file. It is missing{' '}
           {preview.columns_missing.length === 1 ? 'the column' : 'these columns'}:{' '}
-          <strong>{preview.columns_missing.join(', ')}</strong>. Check you picked the right choice above, or compare the
-          file with the template.
+          <strong>{preview.columns_missing.join(', ')}</strong>. {MISSING_ADVICE[preview.kind]}
         </Notice>
       ) : (
         <ul className="import-counts">
@@ -320,6 +345,8 @@ export function Import() {
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
   const history = useResource('imports', api.imports.history)
+  const toast = useToast()
+  const { refreshCounts } = useShop()
   const reset = () => {
     setPreview(null)
     setResult(null)
@@ -329,25 +356,31 @@ export function Import() {
     <>
       <PageHeader
         title="Import"
-        lead="Bring in records from a file. You always see a preview first, and nothing is saved until you confirm."
+        lead="Bring in your stock list or past sales from a file. You always check it first, and nothing is saved until you confirm."
       />
       <div className="stack">
         <div>
-          <Steps current={result ? 3 : preview ? 2 : 1} />
-          {result ? (
-            <Result result={result} onReset={reset} />
-          ) : preview ? (
-            <Preview
-              preview={preview}
-              onReset={reset}
-              onConfirmed={(saved) => {
-                setResult(saved)
-                history.reload()
-              }}
-            />
-          ) : (
-            <ChooseFile onPreview={setPreview} />
-          )}
+          <Stepper current={result ? 3 : preview ? 2 : 1} />
+          <div key={result ? 3 : preview ? 2 : 1} className="rise-in">
+            {result ? (
+              <Result result={result} onReset={reset} />
+            ) : preview ? (
+              <Preview
+                preview={preview}
+                onReset={reset}
+                onConfirmed={(saved) => {
+                  setResult(saved)
+                  toast.done(
+                    `${formatNumber(saved.rows_imported)} ${saved.rows_imported === 1 ? 'row' : 'rows'} imported from ${saved.filename ?? 'the file'}`,
+                  )
+                  refreshCounts()
+                  history.reload()
+                }}
+              />
+            ) : (
+              <ChooseFile onPreview={setPreview} />
+            )}
+          </div>
         </div>
         <Section title="Past imports">
           <ResourceView resource={history} skeleton={<SkeletonTable columns={7} rows={3} />}>

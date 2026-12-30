@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ApiError, errorMessage } from '../api/errors'
 import type { Resource } from '../hooks/useResource'
+import { PotDrawing } from './icons'
 import './States.css'
 
 type EmptyProps = { title: string; children?: ReactNode; action?: ReactNode }
@@ -9,9 +10,12 @@ type EmptyProps = { title: string; children?: ReactNode; action?: ReactNode }
 export function EmptyState({ title, children, action }: EmptyProps) {
   return (
     <div className="state">
-      <p className="state-title">{title}</p>
-      {children && <p className="state-body">{children}</p>}
-      {action && <div className="state-action">{action}</div>}
+      <PotDrawing />
+      <div>
+        <p className="state-title">{title}</p>
+        {children && <p className="state-body">{children}</p>}
+        {action && <div className="state-action">{action}</div>}
+      </div>
     </div>
   )
 }
@@ -20,7 +24,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
   const unreachable = error instanceof ApiError && error.unreachable
   const missing = error instanceof ApiError && error.status === 404
   return (
-    <div className="state state-error" role="alert">
+    <div className="state-error" role="alert">
       <p className="state-title">
         {unreachable
           ? 'The shop database is not answering'
@@ -44,24 +48,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
   )
 }
 
-/** A one-line message after an action, or a standing note above a list. */
-export function Notice({
-  tone = 'info',
-  children,
-  onDismiss,
-}: {
-  tone?: 'info' | 'warn' | 'problem'
-  children: ReactNode
-  onDismiss?: () => void
-}) {
+/** A standing note above a list or inside a form. Things that just happened use toasts. */
+export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'problem'; children: ReactNode }) {
   return (
-    <div className={`notice notice-${tone}`} role={tone === 'problem' ? 'alert' : 'status'}>
-      <div>{children}</div>
-      {onDismiss && (
-        <button type="button" className="link-button" onClick={onDismiss}>
-          Dismiss
-        </button>
-      )}
+    <div className={`notice notice-${tone}`} role={tone === 'problem' ? 'alert' : 'note'}>
+      {children}
     </div>
   )
 }
@@ -96,20 +87,25 @@ type ResourceViewProps<T> = {
   /** A placeholder with the same layout as the loaded content. */
   skeleton: ReactNode
   children: (data: T) => ReactNode
+  className?: string
 }
 
-/** Shows a resource's skeleton, then its error or its content. */
-export function ResourceView<T>({ resource, skeleton, children }: ResourceViewProps<T>) {
+/**
+ * Shows a resource's skeleton, then its error or its content. The skeleton only appears
+ * if loading takes a moment, and the content fades in over it, so a fast load is one
+ * smooth step and a slow one never pops.
+ */
+export function ResourceView<T>({ resource, skeleton, children, className = '' }: ResourceViewProps<T>) {
   if (resource.data !== undefined) {
     return (
-      <div className="resource" aria-busy={resource.refreshing || undefined}>
+      <div className={`resource ${className}`.trim()} aria-busy={resource.refreshing || undefined}>
         {children(resource.data)}
       </div>
     )
   }
   if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} />
   return (
-    <div aria-busy="true">
+    <div className={`resource-loading ${className}`.trim()} aria-busy="true">
       <span className="visually-hidden">Loading</span>
       {skeleton}
     </div>

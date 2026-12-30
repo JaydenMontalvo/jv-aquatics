@@ -1,28 +1,47 @@
+.money-period {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  color: var(--text-muted);
+}
+
 .segmented {
+  position: relative;
   display: inline-flex;
+  padding: 3px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
+/* The chosen period is one highlight that slides between the buttons. */
+.segmented-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent-wash);
+  pointer-events: none;
+}
+
+.segmented-indicator.settled {
+  transition:
+    transform var(--slow) var(--ease),
+    width var(--slow) var(--ease);
+}
+
 .segmented button {
-  height: 28px;
-  padding: 0 12px;
+  position: relative;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
-  border-left: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
   background: none;
   color: var(--text-muted);
   font-weight: 500;
   cursor: pointer;
-}
-
-.segmented button:first-child {
-  border-left: 0;
-  border-radius: var(--radius-small) 0 0 var(--radius-small);
-}
-
-.segmented button:last-child {
-  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  transition: color var(--quick) var(--ease);
 }
 
 .segmented button:hover {
@@ -30,7 +49,6 @@
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--accent-wash);
   color: var(--accent-text);
 }
 

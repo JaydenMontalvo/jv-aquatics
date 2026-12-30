@@ -1,9 +1,12 @@
 import { Fragment, useState } from 'react'
 import { api } from '../api'
 import { Meter, Sparkline } from '../components/charts'
+import { Collapsible, Explain, Reveal } from '../components/Collapsible'
+import { Chevron } from '../components/icons'
 import { Link } from '../components/Link'
 import { PageHeader } from '../components/PageHeader'
 import { StockStatusWord } from '../components/PlantStatusWord'
+import { RowChevron, openRow } from '../components/RowLink'
 import { EmptyState, Notice, ResourceView, SkeletonLines, SkeletonTable } from '../components/States'
 import { Tabs } from '../components/Tabs'
 import { useLocation } from '../hooks/useLocation'
@@ -17,12 +20,17 @@ function StockTable({ insight, plants }: { insight: StockInsight; plants: Plant[
   const plantOf = (id: number) => plants.find((plant) => plant.id === id)
   return (
     <>
-      <p className="insights-lead">
-        Worked out from the last {insight.days} days of sales, most urgent first. Weeks left is how long the stock on
-        hand lasts if sales carry on at the same pace.
-      </p>
+      <div className="insights-lead">
+        <p>
+          Your plants, with the ones that need attention first. Worked out from the last {insight.days} days of sales.
+        </p>
+        <Explain>
+          "Weeks left" is how long the stock you have now would last if it keeps selling at the same pace as the last{' '}
+          {insight.days} days. "Growing" is what your propagation batches are expected to add when they are ready.
+        </Explain>
+      </div>
       <div className="table-scroll">
-        <table className="table">
+        <table className="table rows-open">
           <thead>
             <tr>
               <th scope="col">Plant</th>
@@ -38,16 +46,17 @@ function StockTable({ insight, plants }: { insight: StockInsight; plants: Plant[
                 Growing
               </th>
               <th scope="col" className="num wide-only">
-                Days out
+                Days with none
               </th>
               <th scope="col">What to do</th>
+              <td />
             </tr>
           </thead>
           <tbody>
             {insight.plants.map((row) => {
               const plant = plantOf(row.plant_id)
               return (
-                <tr key={row.plant_id}>
+                <tr key={row.plant_id} className="clickable" onClick={openRow(`/plants/${row.plant_id}`)}>
                   <th scope="row" className="nowrap">
                     <Link to={`/plants/${row.plant_id}`} className="row-link">
                       {row.name}
@@ -76,6 +85,7 @@ function StockTable({ insight, plants }: { insight: StockInsight; plants: Plant[
                     {row.days_out_of_stock === 0 ? <span className="sub">0</span> : row.days_out_of_stock}
                   </td>
                   <td className="wrap-cell insights-advice">{row.advice}</td>
+                  <RowChevron />
                 </tr>
               )
             })}
@@ -88,12 +98,13 @@ function StockTable({ insight, plants }: { insight: StockInsight; plants: Plant[
 
 function CandidateDetail({ candidate }: { candidate: ExpansionCandidate }) {
   const trend = candidate.trend
+  const score = Math.round(candidate.score)
   return (
     <div className="candidate-detail">
       <div>
-        <h3>Why it scored {candidate.score} out of 100</h3>
+        <h3>Why it scored {score} out of 100</h3>
         <div className="candidate-score">
-          <Meter value={candidate.score} label={`Score ${candidate.score} out of 100`} />
+          <Meter value={score} label={`Score ${score} out of 100`} />
         </div>
         <ul className="candidate-reasons">
           {candidate.reasons.map((reason) => (
@@ -161,7 +172,9 @@ function Candidates({ candidates }: { candidates: ExpansionCandidate[] }) {
             Rank
           </th>
           <th scope="col">Plant</th>
-          <th scope="col">Type</th>
+          <th scope="col" className="wide-only">
+            Type
+          </th>
           <th scope="col">Difficulty</th>
           <th scope="col" colSpan={2}>
             Score
@@ -175,39 +188,44 @@ function Candidates({ candidates }: { candidates: ExpansionCandidate[] }) {
         {candidates.map((candidate, index) => {
           const expanded = open === candidate.catalog_id
           const detailId = `candidate-${candidate.catalog_id}`
+          const toggle = () => setOpen(expanded ? null : candidate.catalog_id)
           return (
             <Fragment key={candidate.catalog_id}>
-              <tr className={expanded ? 'expanded' : undefined}>
+              <tr className={expanded ? 'clickable expanded' : 'clickable'} onClick={toggle}>
                 <td className="num sub">{index + 1}</td>
                 <th scope="row">
                   {candidate.common_name} <span className="sub candidate-latin">{candidate.scientific_name}</span>
                 </th>
-                <td className="sub">{categoryLabel(candidate.category)}</td>
+                <td className="sub wide-only">{categoryLabel(candidate.category)}</td>
                 <td className="sub">{sentenceCase(candidate.difficulty)}</td>
-                <td className="num candidate-number">{candidate.score}</td>
+                <td className="num candidate-number">{Math.round(candidate.score)}</td>
                 <td className="candidate-meter">
-                  <Meter value={candidate.score} label={`Score ${candidate.score} out of 100`} />
+                  <Meter value={candidate.score} label={`Score ${Math.round(candidate.score)} out of 100`} />
                 </td>
                 <td className="actions">
                   <button
                     type="button"
-                    className="link-button"
+                    className="candidate-toggle"
                     aria-expanded={expanded}
                     aria-controls={detailId}
-                    onClick={() => setOpen(expanded ? null : candidate.catalog_id)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggle()
+                    }}
                   >
-                    {expanded ? 'Hide' : 'Why'}
+                    <span>{expanded ? 'Hide' : 'Why'}</span>
                     <span className="visually-hidden"> {candidate.common_name} scored this</span>
+                    <Chevron />
                   </button>
                 </td>
               </tr>
-              {expanded && (
-                <tr id={detailId} className="candidate-row">
-                  <td colSpan={7}>
+              <tr className={expanded ? 'candidate-row expanded' : 'candidate-row'}>
+                <td colSpan={7}>
+                  <Reveal open={expanded} id={detailId}>
                     <CandidateDetail candidate={candidate} />
-                  </td>
-                </tr>
-              )}
+                  </Reveal>
+                </td>
+              </tr>
             </Fragment>
           )
         })}
@@ -219,11 +237,17 @@ function Candidates({ candidates }: { candidates: ExpansionCandidate[] }) {
 function GrowNext({ data }: { data: Expansion }) {
   return (
     <>
-      <p className="insights-lead">
-        Each plant you do not stock yet gets a score out of 100. The score combines what already sells in this shop, how
-        easy the plant is to grow, and search interest when a Google Trends file has been imported. It cannot see what
-        other sellers are selling, so treat it as a shortlist to look into, not a forecast.
-      </p>
+      <div className="insights-lead">
+        <p>
+          Plants you do not sell yet, best fit first. Press a plant to see why it scored what it did. This is a
+          shortlist to look into, not a forecast.
+        </p>
+        <Explain>
+          Each plant gets a score out of 100. It combines what already sells in this shop, how easy the plant is to
+          grow, and search interest when a Google Trends file has been imported. It cannot see what other sellers are
+          selling.
+        </Explain>
+      </div>
       {!data.has_trend_data && (
         <Notice tone="warn">
           No search interest has been imported, so scores use your own sales and growing difficulty only.{' '}
@@ -238,8 +262,7 @@ function GrowNext({ data }: { data: Expansion }) {
         <Candidates candidates={data.candidates} />
       )}
       {data.excluded.length > 0 && (
-        <details className="excluded">
-          <summary>Not suggested ({data.excluded.length})</summary>
+        <Collapsible summary={`Not suggested (${data.excluded.length})`} className="excluded">
           <table className="table">
             <thead>
               <tr>
@@ -258,7 +281,7 @@ function GrowNext({ data }: { data: Expansion }) {
               ))}
             </tbody>
           </table>
-        </details>
+        </Collapsible>
       )}
     </>
   )
@@ -284,8 +307,8 @@ function StockTab() {
           <EmptyState
             title="No plants to report on"
             action={
-              <Link to="/plants" className="button">
-                Go to Plants
+              <Link to="/plants" className="button primary">
+                Add a plant
               </Link>
             }
           >
@@ -323,7 +346,7 @@ export function Insights() {
     <>
       <PageHeader
         title="Insights"
-        lead="Worked out from your own records by fixed rules. The assistant is not involved in these numbers."
+        lead="What to restock and what to grow next, worked out from your own records by fixed rules."
       />
       <Tabs
         label="Insights"
@@ -335,7 +358,9 @@ export function Insights() {
           { id: 'grow', label: 'What to grow next' },
         ]}
       />
-      {tab === 'stock' ? <StockTab /> : <GrowNextTab />}
+      <div key={tab} className="rise-in">
+        {tab === 'stock' ? <StockTab /> : <GrowNextTab />}
+      </div>
     </>
   )
 }

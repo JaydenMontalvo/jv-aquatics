@@ -1,8 +1,8 @@
 .assistant {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   gap: 0 32px;
-  height: calc(100vh - 190px);
+  height: calc(100vh - 210px);
   min-height: 420px;
   border-top: 1px solid var(--line-strong);
 }
@@ -63,20 +63,16 @@
 
 .conversation-date {
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .conversation-remove {
   position: absolute;
   right: 8px;
   bottom: 6px;
-  font-size: 12.5px;
-  opacity: 0;
-}
-
-.conversations li:hover .conversation-remove,
-.conversation-remove:focus-visible {
-  opacity: 1;
+  margin: 0;
+  padding: 2px 6px;
+  font-size: 13.5px;
 }
 
 .conversations-empty {
@@ -167,7 +163,7 @@
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
-  animation: working-pulse 1.2s ease-in-out infinite;
+  animation: working-pulse 1.4s ease-in-out infinite;
 }
 
 .working-dots i:nth-child(2) {
@@ -191,21 +187,20 @@
 
 .trace {
   max-width: 72ch;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.trace summary {
-  width: max-content;
+.trace > .collapsible-toggle {
   color: var(--text-muted);
-  cursor: pointer;
+  font-weight: 400;
 }
 
-.trace > ol {
+.trace ol {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-  padding-left: 20px;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 0 0 22px;
 }
 
 .trace strong {
@@ -216,42 +211,67 @@
   color: var(--problem);
 }
 
+.trace-details .collapsible-toggle {
+  margin-top: 0;
+  color: var(--text-faint);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
 .trace pre {
   max-height: 180px;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-small);
   background: var(--sunken);
   font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 13.5px;
+  line-height: 18px;
   overflow: auto;
+}
+
+/* A reply that has just arrived fades and rises in; its suggestion follows a beat later. */
+.message-fresh {
+  animation: rise-in var(--slow) var(--ease) both;
+}
+
+.message-fresh .proposal {
+  animation: rise-in var(--slow) var(--ease) 120ms both;
 }
 
 .starters ul {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
   margin-top: 8px;
   padding: 0;
   list-style: none;
 }
 
-.starters .link-button {
-  text-align: left;
+.starters .button {
+  font-weight: 400;
+}
+
+.composer label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .composer {
-  padding: 12px 0 0;
+  padding: 14px 0 0;
   border-top: 1px solid var(--line-strong);
 }
 
 .composer textarea {
   display: block;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 10px;
+  min-height: 64px;
+  padding: 10px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -277,7 +297,7 @@
 
 .composer-foot p {
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 @media (max-width: 1023px) {
@@ -286,4 +306,15 @@
     gap: 0 20px;
     height: calc(100vh - 220px);
   }
+}
+
+.assistant-side {
+  display: contents;
+}
+
+.conversations li a,
+.conversation-suggestions {
+  transition:
+    background-color var(--quick) var(--ease),
+    color var(--quick) var(--ease);
 }

@@ -1,20 +1,28 @@
 import type { ReactNode } from 'react'
+import { Chevron } from './icons'
+import { Link } from './Link'
 import './PageHeader.css'
 
 type Props = {
   title: string
-  /** One line under the title saying what the screen is for. */
+  /** One plain sentence under the title saying what the screen is for. */
   lead?: ReactNode
+  /** The one main thing people do on this screen, plus any quieter actions. */
   actions?: ReactNode
-  /** A link back to the parent screen, shown above the title. */
-  back?: ReactNode
+  /** On a detail screen, where "Back" goes. */
+  back?: { to: string; label: string }
 }
 
 export function PageHeader({ title, lead, actions, back }: Props) {
   return (
     <header className="page-header">
       <div>
-        {back && <p className="page-back">{back}</p>}
+        {back && (
+          <Link to={back.to} className="page-back">
+            <Chevron />
+            Back to {back.label}
+          </Link>
+        )}
         <h1>{title}</h1>
         {lead && <p className="page-lead">{lead}</p>}
       </div>

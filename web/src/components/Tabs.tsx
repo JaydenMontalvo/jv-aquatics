@@ -1,3 +1,4 @@
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import { Link } from './Link'
 import './Tabs.css'
 
@@ -13,8 +14,9 @@ type Props = {
 }
 
 export function Tabs({ label, tabs, current, to, param }: Props) {
+  const [ref, indicator, settled] = useSlidingIndicator<HTMLElement>(current)
   return (
-    <nav className="tabs" aria-label={label}>
+    <nav className="tabs" aria-label={label} ref={ref}>
       {tabs.map((tab, index) => (
         <Link
           key={tab.id}
@@ -26,6 +28,7 @@ export function Tabs({ label, tabs, current, to, param }: Props) {
           {tab.count !== undefined && tab.count > 0 && <span className="tab-count">{tab.count}</span>}
         </Link>
       ))}
+      <span className={settled ? 'tabs-indicator settled' : 'tabs-indicator'} style={indicator} aria-hidden="true" />
     </nav>
   )
 }

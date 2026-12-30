@@ -1,15 +1,15 @@
 .shell {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   min-height: 100vh;
 }
 
 .skip-link {
   position: absolute;
   left: 8px;
-  top: -40px;
+  top: -48px;
   z-index: 10;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -25,15 +25,16 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 16px 10px 14px;
+  padding: 18px 12px 14px;
   border-right: 1px solid var(--line);
   background: var(--sunken);
+  overflow-y: auto;
 }
 
 .shell-brand {
   display: block;
-  margin: 0 0 16px;
-  padding: 4px 8px;
+  margin: 0 0 10px;
+  padding: 4px 10px;
   color: var(--text);
 }
 
@@ -44,9 +45,9 @@
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
   letter-spacing: -0.01em;
 }
 
@@ -55,62 +56,112 @@
   color: var(--accent-text);
 }
 
-.shell-nav ul {
+.shell-groups {
+  position: relative;
+}
+
+/* The highlight is one element that slides to whichever item is current. */
+.shell-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  pointer-events: none;
+}
+
+.shell-indicator.settled {
+  transition:
+    transform var(--slow) var(--ease),
+    width var(--slow) var(--ease),
+    opacity var(--smooth) var(--ease);
+}
+
+.shell-groups h2 {
+  padding: 16px 10px 6px;
+  color: var(--text-faint);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.shell-groups ul {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   padding: 0;
   list-style: none;
 }
 
-.shell-nav li a {
+.shell-groups li a {
+  position: relative;
   display: flex;
   align-items: center;
-  height: 32px;
+  gap: 10px;
+  height: 40px;
   padding: 0 10px;
   border-radius: var(--radius);
   color: var(--text-muted);
   transition:
-    background-color var(--fast),
-    color var(--fast);
+    background-color var(--quick) var(--ease),
+    color var(--quick) var(--ease);
 }
 
-.shell-nav li a:hover {
+.shell-groups li a:hover {
   background: var(--line);
   color: var(--text);
   text-decoration: none;
 }
 
-.shell-nav li a[aria-current='page'] {
-  background: var(--accent-wash);
+.shell-groups li a[aria-current='page'] {
+  background: none;
   color: var(--accent-text);
   font-weight: 600;
 }
 
+.shell-groups .icon {
+  flex: none;
+}
+
+.shell-count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 22px;
+  text-align: center;
+  animation: fade-in var(--smooth) var(--ease) both;
+}
+
 .shell-note {
   margin-top: auto;
-  padding: 10px 10px 0;
+  padding: 12px 10px 0;
   border-top: 1px solid var(--line);
   color: var(--text-faint);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
 .shell-content {
   width: 100%;
-  max-width: 1264px;
-  padding: 28px 32px 72px;
+  max-width: 1296px;
+  padding: 32px 36px 96px;
   outline: none;
 }
 
 /* Between a small laptop and a full desktop the navigation and gutters tighten. */
 @media (max-width: 1180px) {
   .shell {
-    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-columns: 196px minmax(0, 1fr);
   }
 
   .shell-content {
-    padding: 24px 24px 64px;
+    padding: 26px 24px 96px;
   }
 }
 
@@ -136,15 +187,19 @@
     margin: 0 8px 0 0;
   }
 
-  .shell-nav ul {
+  .shell-groups,
+  .shell-groups section,
+  .shell-groups ul {
+    display: flex;
     flex-direction: row;
   }
 
+  .shell-groups h2,
   .shell-note {
     display: none;
   }
 
   .shell-content {
-    padding: 20px 16px 56px;
+    padding: 22px 16px 96px;
   }
 }

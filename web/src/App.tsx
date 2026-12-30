@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { AppShell } from './components/AppShell'
+import { ScreenTransition } from './components/ScreenTransition'
+import { ToastProvider } from './components/Toaster'
 import { useLocation } from './hooks/useLocation'
+import type { ShopCounts } from './hooks/useShop'
 import { DEFAULT_SETTINGS, ShopContext } from './hooks/useShop'
-import { matchPath } from './lib/router'
+import { matchPath, sectionOf } from './lib/router'
 import { Assistant } from './screens/Assistant'
 import { Home } from './screens/Home'
 import { Import } from './screens/Import'
@@ -60,28 +63,43 @@ function renderRoute(path: string): ReactNode {
   return <NotFound />
 }
 
+/** Moving around inside the assistant is one screen; everywhere else each path is its own. */
+function screenKeyOf(path: string): string {
+  return sectionOf(path) === '/assistant' ? '/assistant' : path
+}
+
 export function App() {
   const { path } = useLocation()
   const [settings, setSettings] = useState<ShopSettings>(DEFAULT_SETTINGS)
+  const [counts, setCounts] = useState<ShopCounts>({ unmatchedSales: 0, suggestions: 0 })
+
+  const refreshCounts = useCallback(() => {
+    // The navigation markers are a nicety; if this fails each screen reports its own errors.
+    api.dashboard().then(
+      (dashboard) => setCounts({ unmatchedSales: dashboard.unmatched_sales, suggestions: dashboard.pending_proposals }),
+      () => undefined,
+    )
+  }, [])
 
   useEffect(() => {
-    // If settings cannot be loaded the defaults stand; each screen reports its own errors.
     api.settings.get().then(setSettings, () => undefined)
   }, [])
+
+  useEffect(refreshCounts, [refreshCounts, path])
 
   useEffect(() => {
     document.title = settings.shop_name
   }, [settings.shop_name])
 
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [path])
-
-  const shop = useMemo(() => ({ settings, setSettings }), [settings])
+  const shop = useMemo(() => ({ settings, setSettings, counts, refreshCounts }), [settings, counts, refreshCounts])
 
   return (
     <ShopContext.Provider value={shop}>
-      <AppShell>{renderRoute(path)}</AppShell>
+      <ToastProvider>
+        <AppShell>
+          <ScreenTransition screenKey={screenKeyOf(path)}>{renderRoute(path)}</ScreenTransition>
+        </AppShell>
+      </ToastProvider>
     </ShopContext.Provider>
   )
 }

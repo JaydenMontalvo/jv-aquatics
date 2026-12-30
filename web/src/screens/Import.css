@@ -1,24 +1,85 @@
-.import-steps {
+/* The three steps as a line with a marker on each; the line fills as you move along. */
+.stepper {
+  position: relative;
   display: flex;
-  gap: 28px;
-  margin-bottom: 20px;
-  padding: 0 0 10px;
-  border-bottom: 1px solid var(--line-strong);
+  justify-content: space-between;
+  max-width: 520px;
+  margin: 0 0 28px;
+  padding: 0;
   list-style: none;
+}
+
+.stepper::before,
+.stepper::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.stepper::after {
+  background: var(--accent);
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+  transition: transform var(--slow) var(--ease);
+}
+
+.stepper li {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   color: var(--text-faint);
+  font-size: 14px;
 }
 
-.import-steps li .mono {
-  margin-right: 4px;
+.stepper li:first-child {
+  align-items: flex-start;
 }
 
-.import-steps li.done {
+.stepper li:last-child {
+  align-items: flex-end;
+}
+
+.stepper-dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  transition:
+    background-color var(--slow) var(--ease),
+    border-color var(--slow) var(--ease),
+    color var(--slow) var(--ease);
+}
+
+.stepper li.done {
   color: var(--text-muted);
 }
 
-.import-steps li[aria-current='step'] {
+.stepper li.done .stepper-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.stepper li[aria-current='step'] {
   color: var(--text);
   font-weight: 600;
+}
+
+.stepper li[aria-current='step'] .stepper-dot {
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 .import-choices {
@@ -37,9 +98,11 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-bottom-width: 0;
+  cursor: pointer;
+  transition: background-color var(--smooth) var(--ease);
 }
 
 .import-choice:first-of-type {
@@ -57,7 +120,9 @@
 
 .import-choice input {
   flex: none;
-  margin: 3px 0 0;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
   accent-color: var(--accent);
 }
 
@@ -75,7 +140,6 @@
 
 .import-choice .link-button {
   margin-top: 2px;
-  font-size: 13px;
 }
 
 .import-file {

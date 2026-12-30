@@ -54,7 +54,14 @@ export function WeeklyRevenueChart({ weeks }: { weeks: Overview['by_week'] }) {
         const x = LEFT + step * index + (step - barWidth) / 2
         return (
           <g key={week.week_start}>
-            <rect className="chart-bar" x={x} y={TOP + plotHeight - height} width={barWidth} height={height}>
+            <rect
+              className="chart-bar"
+              style={{ animationDelay: `${index * 18}ms` }}
+              x={x}
+              y={TOP + plotHeight - height}
+              width={barWidth}
+              height={height}
+            >
               <title>{`Week of ${formatDayMonth(week.week_start)}: ${formatMoney(week.revenue_cents, currency)}, ${formatBundles(week.bundles)}`}</title>
             </rect>
             {index % labelEvery === 0 && (
@@ -93,7 +100,7 @@ export function Sparkline({ points, label }: { points: Trend['points']; label: s
       role="img"
       aria-label={label}
     >
-      <path d={path} />
+      <path d={path} pathLength={1} />
     </svg>
   )
 }

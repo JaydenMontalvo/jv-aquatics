@@ -1,14 +1,28 @@
-/* Marks loaded content as busy while it refreshes, without adding a box to the layout. */
 .resource {
-  display: contents;
+  animation: fade-in var(--smooth) var(--ease) both;
+}
+
+/* Held back briefly so a quick load goes straight to content with no flash. */
+.resource-loading {
+  animation: fade-in var(--smooth) var(--ease) 160ms both;
 }
 
 .state {
-  max-width: 60ch;
-  padding: 20px 0 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  max-width: 640px;
+  padding: 24px 0 8px;
+}
+
+.pot-drawing {
+  flex: none;
+  color: var(--accent-text);
+  opacity: 0.8;
 }
 
 .state-title {
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -19,24 +33,24 @@
 
 .state-action {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .state-error {
-  padding: 14px 16px;
+  max-width: 640px;
+  padding: 16px 18px;
   border: 1px solid var(--line-strong);
   border-left: 3px solid var(--problem);
   border-radius: var(--radius);
+  animation: rise-in var(--smooth) var(--ease) both;
 }
 
 .notice {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 8px 12px;
+  max-width: 80ch;
+  margin-bottom: 18px;
+  padding: 10px 14px;
   border-left: 3px solid var(--accent);
   border-radius: 0 var(--radius-small) var(--radius-small) 0;
   background: var(--accent-wash);
@@ -50,11 +64,7 @@
 .notice-problem {
   border-left-color: var(--problem);
   background: var(--problem-wash);
-}
-
-.notice .link-button {
-  flex: none;
-  font-size: 13px;
+  animation: rise-in var(--smooth) var(--ease) both;
 }
 
 .skeleton-bar {
@@ -84,7 +94,7 @@
 }
 
 .skeleton-cell.head {
-  height: 32px;
+  height: 38px;
   border-bottom-color: var(--line-strong);
 }
 
@@ -96,7 +106,7 @@
 .skeleton-lines {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 6px 0;
 }
 

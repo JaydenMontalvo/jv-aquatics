@@ -6,8 +6,8 @@
 
 html {
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 22px;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -32,27 +32,27 @@ figure {
 }
 
 h1 {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 h2 {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
 }
 
 h3 {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 a {
   color: var(--accent-text);
   text-decoration: none;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 a:hover {
@@ -60,9 +60,18 @@ a:hover {
   text-underline-offset: 3px;
 }
 
+/* The focus ring eases outwards so the eye can follow where focus went. */
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+  animation: focus-in var(--smooth) var(--ease);
+}
+
+@keyframes focus-in {
+  from {
+    outline-offset: 6px;
+    outline-color: transparent;
+  }
 }
 
 button,
@@ -75,13 +84,13 @@ textarea {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Words that sit where a number would, such as "Not set", stay in the text face. */
 .sans {
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .muted {
@@ -93,7 +102,7 @@ textarea {
 }
 
 .small {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .visually-hidden {
@@ -108,31 +117,28 @@ textarea {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 36px;
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .row.wrap {
   flex-wrap: wrap;
 }
 
-.spacer {
-  flex: 1;
-}
-
-/* Buttons: one filled accent style for the main action, a bordered one for the rest. */
+/* Buttons. The main action on a screen or in a dialog is filled and a size larger than
+   the rest, so there is never a doubt about which one to press. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: var(--control);
-  padding: 0 12px;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -141,19 +147,28 @@ textarea {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--fast),
-    border-color var(--fast);
+    background-color var(--quick) var(--ease),
+    border-color var(--quick) var(--ease),
+    transform var(--quick) var(--ease);
 }
 
 .button:hover:not(:disabled) {
+  border-color: var(--text-faint);
   background: var(--sunken);
   text-decoration: none;
 }
 
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .button.primary {
+  min-height: var(--control-primary);
+  padding: 0 20px;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
 }
 
 .button.primary:hover:not(:disabled) {
@@ -167,23 +182,31 @@ textarea {
 }
 
 .button.small {
-  height: 26px;
-  padding: 0 9px;
+  min-height: 34px;
+  padding: 0 12px;
 }
 
-/* A button that reads as a link, for quiet row actions. */
+/* A button that reads as a link, for quiet actions. The padding widens the click target
+   without moving the text. */
 .link-button {
-  padding: 0;
+  margin: -6px -8px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   background: none;
   color: var(--accent-text);
   cursor: pointer;
+  transition:
+    background-color var(--quick) var(--ease),
+    color var(--quick) var(--ease);
 }
 
 .link-button:hover:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  background: var(--accent-wash);
+}
+
+.link-button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .link-button:disabled {
@@ -197,15 +220,48 @@ textarea {
 }
 
 .link-button.quiet:hover:not(:disabled) {
+  background: var(--problem-wash);
   color: var(--problem);
+}
+
+/* Shared entrances. --rise and --scale-from collapse to nothing under reduced motion. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.rise-in {
+  animation: rise-in var(--smooth) var(--ease) both;
+}
+
+/* Screen changes: the old screen fades away quickly, the new one fades in and rises. */
+.screen {
+  animation: rise-in var(--smooth) var(--ease) both;
+}
+
+.screen.leaving {
+  animation: fade-out 90ms var(--ease-in) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-duration: 0ms !important;
-    animation-duration: 0ms !important;
+    transition-property: opacity, background-color, border-color, color, visibility !important;
     animation-iteration-count: 1 !important;
   }
 }

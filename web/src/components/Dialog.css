@@ -1,9 +1,9 @@
 .dialog {
-  width: min(460px, calc(100vw - 32px));
+  width: min(500px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   padding: 0;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: 6px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -11,7 +11,7 @@
 }
 
 .dialog.wide {
-  width: min(620px, calc(100vw - 32px));
+  width: min(680px, calc(100vw - 32px));
 }
 
 .dialog::backdrop {
@@ -19,14 +19,44 @@
 }
 
 .dialog[open] {
-  animation: dialog-in var(--fast) ease-out;
+  animation: dialog-in var(--smooth) var(--ease) both;
+}
+
+.dialog[open]::backdrop {
+  animation: fade-in var(--smooth) var(--ease) both;
 }
 
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: scale(var(--scale-from));
   }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--scale-from));
+  }
+}
+
+/* The copy that plays the exit: same place, same look, no longer interactive. */
+.dialog-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: var(--backdrop);
+  pointer-events: none;
+  animation: fade-out 180ms var(--ease-in) both;
+}
+
+.dialog-ghost .dialog {
+  position: static;
+  display: block;
+  margin: 0;
+  animation: dialog-out 180ms var(--ease-in) both;
 }
 
 .dialog-head {
@@ -34,24 +64,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 20px 12px;
+  padding: 18px 24px 14px;
   border-bottom: 1px solid var(--line);
 }
 
 .dialog-head h2 {
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .dialog-head .link-button {
   color: var(--text-muted);
-  font-size: 13px;
 }
 
 .dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px 4px;
+  gap: 18px;
+  padding: 20px 24px 4px;
 }
 
 .dialog-body > p {
@@ -59,15 +88,25 @@
 }
 
 .dialog-error {
-  margin: 12px 20px 0;
-  padding: 8px 10px;
+  margin: 14px 24px 0;
+  padding: 10px 12px;
   border-left: 3px solid var(--problem);
   background: var(--problem-wash);
+  animation: rise-in var(--smooth) var(--ease) both;
 }
 
 .dialog-foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 18px 20px;
+  gap: 10px;
+  padding: 22px 24px;
+}
+
+/* The sum a form works out for the owner as they type. */
+.dialog-sum {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--sunken);
+  color: var(--text) !important;
 }

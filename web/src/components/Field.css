@@ -2,14 +2,14 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
 .field > label,
 .filter > label {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -21,11 +21,11 @@
 .filter select {
   width: 100%;
   height: var(--control);
-  padding: 0 8px;
+  padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
   background: var(--surface);
-  transition: border-color var(--fast);
+  transition: border-color var(--quick) var(--ease);
 }
 
 .field textarea {
@@ -58,20 +58,20 @@
 
 .field input.number {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
 }
 
 .field-hint {
   color: var(--text-faint);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 19px;
 }
 
 .field-error {
   color: var(--problem);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 19px;
 }
 
 .field-row {
@@ -87,9 +87,9 @@
 
 .checkbox input {
   flex: none;
-  width: 15px;
-  height: 15px;
-  margin: 3px 0 0;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
   accent-color: var(--accent);
 }
 
@@ -98,8 +98,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
 .filter {
@@ -121,4 +121,29 @@
 
 .filters .checkbox input {
   margin: 0;
+}
+
+/* A price box: the currency sign sits inside the box, in front of the figure. */
+.money-input {
+  position: relative;
+  display: block;
+}
+
+.money-input > span {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: var(--control);
+  pointer-events: none;
+}
+
+.field .money-input input {
+  padding-left: 28px;
+}
+
+.field-error {
+  animation: rise-in var(--smooth) var(--ease) both;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { FormDialog } from '../components/Dialog'
 import { Checkbox, Field, FieldRow } from '../components/Field'
+import { MoneyInput } from '../components/MoneyInput'
 import { useResource } from '../hooks/useResource'
 import { emptyToNull, parseWhole } from '../lib/forms'
 import { CATEGORIES, CATEGORY_LABELS } from '../lib/labels'
@@ -83,8 +84,8 @@ export function PlantFormDialog({ plant, onSaved, onClose }: Props) {
 
   return (
     <FormDialog
-      title={plant ? `Edit ${plant.name}` : 'Add plant'}
-      submitLabel={plant ? 'Save changes' : 'Add plant'}
+      title={plant ? `Edit ${plant.name}` : 'Add a plant'}
+      submitLabel={plant ? 'Save plant' : 'Add plant'}
       onSubmit={submit}
       onClose={onClose}
       wide
@@ -132,10 +133,14 @@ export function PlantFormDialog({ plant, onSaved, onClose }: Props) {
             </select>
           )}
         </Field>
-        <Field label="Counted in" hint="One of what you count: stem, pot, portion." error={errors.unit}>
+        <Field label="Counted in" hint="One of what you count: stem, pot, portion, cup." error={errors.unit}>
           {(control) => <input {...control} value={unit} onChange={(event) => setUnit(event.target.value)} />}
         </Field>
-        <Field label="Bundle size" hint={`How many ${unitWord} in one bundle.`} error={errors.bundle}>
+        <Field
+          label="Bundle size"
+          hint={`How many ${unitWord} are in one bundle you sell. Put 1 if you sell them singly.`}
+          error={errors.bundle}
+        >
           {(control) => (
             <input
               {...control}
@@ -149,30 +154,16 @@ export function PlantFormDialog({ plant, onSaved, onClose }: Props) {
       </FieldRow>
       <FieldRow>
         <Field label="Price per bundle" error={errors.price}>
-          {(control) => (
-            <input
-              {...control}
-              className="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          )}
+          {(control) => <MoneyInput {...control} value={price} onChange={setPrice} />}
         </Field>
         <Field label="Cost per bundle (optional)" error={errors.cost}>
-          {(control) => (
-            <input
-              {...control}
-              className="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={cost}
-              onChange={(event) => setCost(event.target.value)}
-            />
-          )}
+          {(control) => <MoneyInput {...control} value={cost} onChange={setCost} />}
         </Field>
-        <Field label="Running low at" hint="Bundles left when it counts as running low." error={errors.low}>
+        <Field
+          label="Running low at"
+          hint="When this many bundles are left, the plant is marked as running low."
+          error={errors.low}
+        >
           {(control) => (
             <input
               {...control}

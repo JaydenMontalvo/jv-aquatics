@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { parseInline, parseMarkdown } from '../lib/markdown'
-import { Markdown } from './Markdown'
+import { Markdown, isNumericColumn } from './Markdown'
 
 const html = (source: string) => renderToStaticMarkup(<Markdown source={source} />)
 
@@ -62,8 +62,8 @@ describe('Markdown', () => {
     expect(out).toContain('<h3>Stock</h3>')
     expect(out).toContain('<p>You have <strong>12 bundles</strong>.</p>')
     expect(out).toContain('<ul><li>one</li><li>two</li></ul>')
-    expect(out).toContain('<th scope="col">A</th>')
-    expect(out).toContain('<td>2</td>')
+    expect(out).toContain('<th scope="col" class="num">A</th>')
+    expect(out).toContain('<td class="num">2</td>')
   })
 
   it('never renders raw HTML', () => {
@@ -77,5 +77,16 @@ describe('Markdown', () => {
 
   it('does not turn links into anchors', () => {
     expect(html('[click](javascript:alert(1))')).not.toContain('<a')
+  })
+})
+
+describe('isNumericColumn', () => {
+  const rows = parseMarkdown(
+    '| Plant | Bundles | Revenue | Time left |\n|---|---|---|---|\n| Rotala | 54 | $386.15 | About 2 weeks |\n| Moss | 9 | $63.00 | Out |',
+  )[0]
+
+  it('sets figures apart from words', () => {
+    if (rows?.kind !== 'table') throw new Error('expected a table')
+    expect([0, 1, 2, 3].map((column) => isNumericColumn(rows.rows, column))).toEqual([false, true, true, false])
   })
 })

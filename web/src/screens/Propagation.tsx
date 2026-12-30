@@ -2,17 +2,29 @@ import { useState } from 'react'
 import { api } from '../api'
 import { Link } from '../components/Link'
 import { PageHeader, Section } from '../components/PageHeader'
-import { EmptyState, Notice, ResourceView, SkeletonTable } from '../components/States'
+import { EmptyState, ResourceView, SkeletonTable } from '../components/States'
 import { StatusWord } from '../components/StatusWord'
 import { FailBatchDialog, HarvestDialog, StartBatchDialog } from '../dialogs/BatchDialogs'
 import { useResource } from '../hooks/useResource'
+import { useRowEffects } from '../hooks/useRowEffects'
+import { useToast } from '../hooks/useToast'
 import { formatDate, relativeDay, todayString } from '../lib/dates'
 import { formatNumber, formatUnits } from '../lib/units'
 import type { Batch, Plant } from '../types'
 
 type Open = { kind: 'start' } | { kind: 'harvest' | 'fail'; batch: Batch } | null
 
-function Growing({ batches, onOpen }: { batches: Batch[]; onOpen: (open: Open) => void }) {
+type RowClass = (id: number) => string | undefined
+
+function Growing({
+  batches,
+  rowClass,
+  onOpen,
+}: {
+  batches: Batch[]
+  rowClass: RowClass
+  onOpen: (open: Open) => void
+}) {
   const today = todayString()
   return (
     <table className="table">
@@ -32,7 +44,7 @@ function Growing({ batches, onOpen }: { batches: Batch[]; onOpen: (open: Open) =
       </thead>
       <tbody>
         {batches.map((batch) => (
-          <tr key={batch.id}>
+          <tr key={batch.id} className={rowClass(batch.id)}>
             <th scope="row">
               <Link to={`/plants/${batch.plant_id}`} className="row-link">
                 {batch.plant_name}
@@ -71,7 +83,15 @@ function Growing({ batches, onOpen }: { batches: Batch[]; onOpen: (open: Open) =
   )
 }
 
-function Finished({ batches, unitName }: { batches: Batch[]; unitName: (batch: Batch) => string }) {
+function Finished({
+  batches,
+  rowClass,
+  unitName,
+}: {
+  batches: Batch[]
+  rowClass: RowClass
+  unitName: (batch: Batch) => string
+}) {
   return (
     <table className="table">
       <thead>
@@ -85,7 +105,7 @@ function Finished({ batches, unitName }: { batches: Batch[]; unitName: (batch: B
       </thead>
       <tbody>
         {batches.map((batch) => (
-          <tr key={batch.id}>
+          <tr key={batch.id} className={rowClass(batch.id)}>
             <th scope="row">{batch.plant_name}</th>
             <td className="nowrap">{formatDate(batch.started_on)}</td>
             <td className="nowrap">{batch.finished_on ? formatDate(batch.finished_on) : ''}</td>
@@ -111,14 +131,16 @@ export function Propagation() {
   const batches = useResource('batches', api.batches.list)
   const plants = useResource('plants', () => api.plants.list(false))
   const [open, setOpen] = useState<Open>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const rows = useRowEffects()
+  const toast = useToast()
 
   const unitName = (batch: Batch) =>
     plants.data?.find((plant: Plant) => plant.id === batch.plant_id)?.unit_name ?? 'unit'
   const close = () => setOpen(null)
-  const done = (text: string) => {
+  const done = (batch: Batch, text: string) => {
     close()
-    setMessage(text)
+    toast.done(text)
+    rows.flash(batch.id)
     batches.reload()
   }
 
@@ -126,7 +148,7 @@ export function Propagation() {
     <>
       <PageHeader
         title="Propagation"
-        lead="Batches you are growing on. Harvesting a batch adds what came out to that plant's stock."
+        lead="Cuttings and divisions you are growing on. When a batch is ready, press Harvest and it is counted into stock."
         actions={
           <button
             type="button"
@@ -138,7 +160,6 @@ export function Propagation() {
           </button>
         }
       />
-      {message && <Notice onDismiss={() => setMessage(null)}>{message}</Notice>}
       <ResourceView
         resource={batches}
         skeleton={
@@ -158,7 +179,7 @@ export function Propagation() {
               <EmptyState
                 title="No batches yet"
                 action={
-                  <button type="button" className="button primary" onClick={() => setOpen({ kind: 'start' })}>
+                  <button type="button" className="button" onClick={() => setOpen({ kind: 'start' })}>
                     Start a batch
                   </button>
                 }
@@ -176,14 +197,14 @@ export function Propagation() {
                     Nothing is growing at the moment. Start a batch when you next take cuttings.
                   </p>
                 ) : (
-                  <Growing batches={growing} onOpen={setOpen} />
+                  <Growing batches={growing} rowClass={rows.rowClass} onOpen={setOpen} />
                 )}
               </Section>
               <Section title="Finished">
                 {finished.length === 0 ? (
                   <p className="section-note">Harvested and failed batches are kept here.</p>
                 ) : (
-                  <Finished batches={finished} unitName={unitName} />
+                  <Finished batches={finished} rowClass={rows.rowClass} unitName={unitName} />
                 )}
               </Section>
             </div>
@@ -194,7 +215,7 @@ export function Propagation() {
         <StartBatchDialog
           plants={plants.data ?? []}
           onClose={close}
-          onSaved={(batch) => done(`Started a batch of ${batch.plant_name}.`)}
+          onSaved={(batch) => done(batch, `Batch started: ${batch.plant_name}`)}
         />
       )}
       {open?.kind === 'harvest' && (
@@ -204,7 +225,8 @@ export function Propagation() {
           onClose={close}
           onSaved={(batch) =>
             done(
-              `Harvested ${formatUnits(batch.harvested_units ?? 0, unitName(batch))} of ${batch.plant_name} and added them to stock.`,
+              batch,
+              `Harvested ${formatUnits(batch.harvested_units ?? 0, unitName(batch))} of ${batch.plant_name} and added to stock`,
             )
           }
         />
@@ -213,7 +235,7 @@ export function Propagation() {
         <FailBatchDialog
           batch={open.batch}
           onClose={close}
-          onSaved={(batch) => done(`The ${batch.plant_name} batch was marked as failed.`)}
+          onSaved={(batch) => done(batch, `${batch.plant_name} batch marked as failed`)}
         />
       )}
     </>

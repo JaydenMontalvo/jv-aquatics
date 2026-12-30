@@ -3,6 +3,14 @@ import type { Inline } from '../lib/markdown'
 import { parseMarkdown } from '../lib/markdown'
 import './Markdown.css'
 
+const NUMBER_LIKE = /^[-+\u2212$\d.,%\s]+$/
+
+/** A column is set as figures only when every cell in it is a number, an amount or a percentage. */
+export function isNumericColumn(rows: Inline[][][], column: number): boolean {
+  const cells = rows.map((row) => (row[column] ?? []).map((part) => part.text).join(''))
+  return cells.length > 0 && cells.every((cell) => /\d/.test(cell) && NUMBER_LIKE.test(cell))
+}
+
 function renderInline(parts: Inline[]): ReactNode[] {
   return parts.map((part, index) => {
     if (part.kind === 'bold') return <strong key={index}>{part.text}</strong>
@@ -31,13 +39,14 @@ export function Markdown({ source }: { source: string }) {
             const items = block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)
             return block.ordered ? <ol key={index}>{items}</ol> : <ul key={index}>{items}</ul>
           }
-          case 'table':
+          case 'table': {
+            const numericColumns = block.header.map((_, column) => isNumericColumn(block.rows, column))
             return (
               <table key={index} className="table compact">
                 <thead>
                   <tr>
                     {block.header.map((cell, cellIndex) => (
-                      <th key={cellIndex} scope="col">
+                      <th key={cellIndex} scope="col" className={numericColumns[cellIndex] ? 'num' : undefined}>
                         {renderInline(cell)}
                       </th>
                     ))}
@@ -47,13 +56,16 @@ export function Markdown({ source }: { source: string }) {
                   {block.rows.map((row, rowIndex) => (
                     <tr key={rowIndex}>
                       {row.map((cell, cellIndex) => (
-                        <td key={cellIndex}>{renderInline(cell)}</td>
+                        <td key={cellIndex} className={numericColumns[cellIndex] ? 'num' : undefined}>
+                          {renderInline(cell)}
+                        </td>
                       ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
             )
+          }
         }
       })}
     </div>

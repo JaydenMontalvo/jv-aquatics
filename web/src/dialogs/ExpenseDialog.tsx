@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { FormDialog } from '../components/Dialog'
 import { Field, FieldRow } from '../components/Field'
+import { MoneyInput } from '../components/MoneyInput'
 import { isValidDateString, todayString } from '../lib/dates'
 import { parseMoney } from '../lib/money'
 import type { Expense } from '../types'
@@ -64,16 +65,7 @@ export function ExpenseDialog({ knownCategories, onSaved, onClose }: Props) {
       </Field>
       <FieldRow>
         <Field label="Amount" error={errors.amount}>
-          {(control) => (
-            <input
-              {...control}
-              className="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-          )}
+          {(control) => <MoneyInput {...control} value={amount} onChange={setAmount} />}
         </Field>
         <Field label="Date paid" error={errors.date}>
           {(control) => (

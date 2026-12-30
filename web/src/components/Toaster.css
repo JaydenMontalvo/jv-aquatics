@@ -1,0 +1,67 @@
+.toaster {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toaster > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: toast-in var(--smooth) var(--ease) both;
+}
+
+.toast.leaving {
+  animation: toast-out var(--smooth) var(--ease-in) both;
+}
+
+.toast svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.toast-problem {
+  border-left-color: var(--problem);
+  background: var(--problem-wash);
+}
+
+.toast .link-button {
+  flex: none;
+  margin-left: 4px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--rise) * 2));
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--rise) * 2));
+  }
+}

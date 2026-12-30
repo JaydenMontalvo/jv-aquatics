@@ -16,6 +16,7 @@ import type {
   StockInsight,
 } from '../../types'
 import { ApiError } from '../errors'
+import { changeText } from './assistant'
 import { createDb } from './seed'
 import type { MockServer } from './server'
 import { createMockServer } from './server'
@@ -364,6 +365,7 @@ describe('assistant and proposals', () => {
     const proposal = exchange.assistant.proposals[0]
     if (!proposal) throw new Error('expected a proposal')
     expect(proposal).toMatchObject({ kind: 'start_propagation', status: 'pending' })
+    expect(proposal.change).toMatch(/^[A-Z].*: start a propagation batch expecting \d+ \w+, expected ready /)
 
     const before = await call<Batch[]>('GET', '/api/batches?status=growing')
     const approved = await call<Proposal>('POST', `/api/proposals/${proposal.id}/approve`)
@@ -404,5 +406,27 @@ describe('an empty shop', () => {
     expect((await call<SalesPage>('GET', '/api/sales')).total).toBe(0)
     expect((await call<Dashboard>('GET', '/api/dashboard')).totals_30d.revenue_cents).toBe(0)
     expect((await call<Overview>('GET', '/api/insights/overview?days=30')).top_plants).toEqual([])
+  })
+})
+
+describe('what a proposal will change', () => {
+  it('is stated from the payload with before and after values', async () => {
+    const db = createDb(NOW, 'default', () => NOW)
+    const rotala = db.plants.find((plant) => plant.name === 'Rotala rotundifolia')
+    if (!rotala) throw new Error('missing plant')
+    const draft = { summary: '', rationale: '' }
+    expect(changeText(db, { ...draft, kind: 'set_price', payload: { plant_id: rotala.id, price_cents: 750 } })).toBe(
+      'Rotala rotundifolia: change the price of a bundle from $6.50 to $7.50',
+    )
+    expect(
+      changeText(db, {
+        ...draft,
+        kind: 'adjust_stock',
+        payload: { plant_id: rotala.id, delta_units: -10, reason: 'loss' },
+      }),
+    ).toBe('Rotala rotundifolia: change stock from 85 stems to 75 stems (lost or died)')
+    expect(changeText(db, { ...draft, kind: 'set_price', payload: { plant_id: 0, price_cents: 1 } })).toMatch(
+      /no longer/,
+    )
   })
 })

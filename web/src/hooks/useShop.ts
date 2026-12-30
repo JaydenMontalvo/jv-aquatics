@@ -1,10 +1,16 @@
 import { createContext, useContext } from 'react'
 import type { Settings } from '../types'
 
+export type ShopCounts = { unmatchedSales: number; suggestions: number }
+
 export type Shop = {
   settings: Settings
   /** Call after settings are saved so every screen picks up the new values. */
   setSettings: (settings: Settings) => void
+  /** The small numbers shown beside navigation items. */
+  counts: ShopCounts
+  /** Call after anything that could change those numbers. */
+  refreshCounts: () => void
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -14,7 +20,12 @@ export const DEFAULT_SETTINGS: Settings = {
   assistant_model: '',
 }
 
-export const ShopContext = createContext<Shop>({ settings: DEFAULT_SETTINGS, setSettings: () => undefined })
+export const ShopContext = createContext<Shop>({
+  settings: DEFAULT_SETTINGS,
+  setSettings: () => undefined,
+  counts: { unmatchedSales: 0, suggestions: 0 },
+  refreshCounts: () => undefined,
+})
 
 export function useShop(): Shop {
   return useContext(ShopContext)

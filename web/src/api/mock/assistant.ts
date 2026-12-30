@@ -51,7 +51,7 @@ function runningOut(db: Db): Reply {
       summary: `Raise the running-low level for ${row.name} from ${formatBundles(row.low_stock_bundles)} to ${formatBundles(level)}.`,
       rationale: `It sells about ${formatUnits(Math.round(target.units_per_week), row.unit_name)} a week, so the current level only gives a few days of warning. ${formatBundles(level)} is roughly three weeks of sales.`,
     })
-    trace.push(call('file_proposal', { change: 'running-low level', plant: row.name }, { filed: true }, 6))
+    trace.push(call('propose_change', { kind: 'set_low_stock', plant: row.name }, { filed: true }, 6))
   }
 
   const closing = target
@@ -98,7 +98,7 @@ function propagate(db: Db): Reply {
     const pace = `sells about ${formatUnits(Math.round(plant.units_per_week), unitName(db, plant.plant_id))} a week`
     return `${index + 1}. **${plant.name}**: ${pace} and has about ${weeks(plant.weeks_of_cover)} left with nothing growing.`
   })
-  trace.push(call('file_proposal', { change: 'new batch', plant: row.name }, { filed: true }, 7))
+  trace.push(call('propose_change', { kind: 'start_propagation', plant: row.name }, { filed: true }, 7))
   const coveredLine =
     covered.length > 0
       ? `\n\nAlready covered by a growing batch: ${covered.map((plant) => plant.name).join(', ')}.`
@@ -109,7 +109,7 @@ function propagate(db: Db): Reply {
     proposals: [
       {
         kind: 'start_propagation',
-        payload: { plant_id: row.id, expected_units: units, expected_ready_on: ready },
+        payload: { plant_id: row.id, expected_units: units, expected_ready_on: ready, note: null },
         summary: `Start a batch of ${formatUnits(units, row.unit_name)} of ${row.name}, expected ready ${formatDate(ready)}.`,
         rationale: `${row.name} sells about ${formatUnits(Math.round(top.units_per_week), row.unit_name)} a week and has about ${weeks(top.weeks_of_cover)} of stock left with nothing growing. ${formatUnits(units, row.unit_name)} covers roughly six weeks.`,
       },
@@ -124,12 +124,12 @@ function money(db: Db): Reply {
   const top = summary.top_plants.slice(0, 5)
   const trace = [
     call(
-      'sales_summary',
+      'shop_overview',
       { days: 90 },
       { revenue_cents: summary.revenue_cents, bundles: summary.bundles, orders: summary.orders },
       29,
     ),
-    call('top_plants', { days: 90, limit: 5 }, top, 33),
+    call('sales_breakdown', { days: 90, limit: 5 }, top, 33),
   ]
   const scope = canSeeEtsy
     ? ''
@@ -191,10 +191,50 @@ export function composeReply(db: Db, question: string): Reply {
   return general(db)
 }
 
+const REASON_WORDS: Record<string, string> = {
+  count_correction: 'after a count',
+  loss: 'lost or died',
+  purchase: 'bought in',
+  propagation: 'propagated',
+}
+
+/**
+ * States what approving a proposal would do, from its payload and the plant as it stands,
+ * the way the real backend does. This is the fact; the summary is the assistant's wording.
+ */
+export function changeText(db: Db, draft: ProposalDraft): string {
+  const { payload } = draft
+  const plant = db.plants.find((row) => row.id === payload.plant_id)
+  if (!plant) return 'This plant is no longer in the shop, so nothing can change.'
+  const currency = db.settings.currency
+  const amount = (key: string) => (typeof payload[key] === 'number' ? (payload[key] as number) : 0)
+  switch (draft.kind) {
+    case 'adjust_stock': {
+      const reason = REASON_WORDS[String(payload.reason)]
+      const after = formatUnits(plant.stock_units + amount('delta_units'), plant.unit_name)
+      return `${plant.name}: change stock from ${formatUnits(plant.stock_units, plant.unit_name)} to ${after}${reason ? ` (${reason})` : ''}`
+    }
+    case 'set_price': {
+      const before = plant.price_cents === null ? 'not set' : formatMoney(plant.price_cents, currency)
+      return `${plant.name}: change the price of a bundle from ${before} to ${formatMoney(amount('price_cents'), currency)}`
+    }
+    case 'set_low_stock':
+      return `${plant.name}: mark as running low at ${formatBundles(amount('low_stock_bundles'))} instead of ${formatBundles(plant.low_stock_bundles)}`
+    case 'start_propagation': {
+      const ready =
+        typeof payload.expected_ready_on === 'string' ? `, expected ready ${formatDate(payload.expected_ready_on)}` : ''
+      return `${plant.name}: start a propagation batch expecting ${formatUnits(amount('expected_units'), plant.unit_name)}${ready}`
+    }
+    case 'add_plant_note':
+      return `${plant.name}: add the note "${String(payload.note ?? '')}"`
+  }
+}
+
 export function fileProposals(db: Db, message: MessageRow, drafts: ProposalDraft[], at: string): void {
   for (const draft of drafts) {
     db.proposals.push({
       ...draft,
+      change: changeText(db, draft),
       id: nextId(db),
       conversation_id: message.conversation_id,
       message_id: message.id,

@@ -85,22 +85,6 @@ export const PROPOSAL_KIND_LABELS: Record<Proposal['kind'], string> = {
   add_plant_note: 'Add a note to a plant',
 }
 
-const TOOL_LABELS: Record<string, string> = {
-  stock_report: 'Looked at current stock',
-  sales_summary: 'Added up recent sales',
-  top_plants: 'Ranked plants by sales',
-  propagation_batches: 'Checked propagation batches',
-  expansion_candidates: 'Scored plants to grow next',
-  plant_lookup: 'Looked up a plant',
-  expense_summary: 'Added up expenses',
-  file_proposal: 'Wrote a suggestion for you to approve',
-}
-
-/** "stock_report" becomes "Looked at current stock"; unknown tools become "Stock report". */
-export function toolLabel(tool: string): string {
-  return TOOL_LABELS[tool] ?? sentenceCase(tool)
-}
-
 /** "units_per_week" becomes "Units per week". */
 export function sentenceCase(code: string): string {
   const words = code.replace(/[_-]+/g, ' ').trim()

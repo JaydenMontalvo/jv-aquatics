@@ -6,9 +6,13 @@ import { Facts } from '../components/Facts'
 import { Link } from '../components/Link'
 import { Money as Amount } from '../components/Money'
 import { PageHeader, Section } from '../components/PageHeader'
+import { TickedMoney, TickedNumber } from '../components/Ticked'
 import { EmptyState, ResourceView, SkeletonLines, SkeletonTable } from '../components/States'
 import { ExpenseDialog } from '../dialogs/ExpenseDialog'
 import { useResource } from '../hooks/useResource'
+import { useRowEffects } from '../hooks/useRowEffects'
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
+import { useToast } from '../hooks/useToast'
 import { addDays, formatDate, todayString } from '../lib/dates'
 import { channelLabel } from '../lib/labels'
 import { formatNumber } from '../lib/units'
@@ -22,13 +26,22 @@ const WINDOWS: [days: number, label: string][] = [
 ]
 
 function WindowPicker({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const [ref, indicator, settled] = useSlidingIndicator<HTMLDivElement>(days)
   return (
-    <div className="segmented" role="group" aria-label="Period">
-      {WINDOWS.map(([value, label]) => (
-        <button key={value} type="button" aria-pressed={days === value} onClick={() => onChange(value)}>
-          {label}
-        </button>
-      ))}
+    <div className="money-period">
+      <span id="money-period-label">Showing the last</span>
+      <div className="segmented" role="group" aria-labelledby="money-period-label" ref={ref}>
+        <span
+          className={settled ? 'segmented-indicator settled' : 'segmented-indicator'}
+          style={indicator}
+          aria-hidden="true"
+        />
+        {WINDOWS.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={days === value} onClick={() => onChange(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -43,7 +56,7 @@ function OverviewPanel({ data }: { data: Overview }) {
             label: 'Revenue',
             value: (
               <span className="mono">
-                <Amount cents={data.revenue_cents} />
+                <TickedMoney cents={data.revenue_cents} />
               </span>
             ),
           },
@@ -51,7 +64,7 @@ function OverviewPanel({ data }: { data: Overview }) {
             label: 'Expenses',
             value: (
               <span className="mono">
-                <Amount cents={data.expenses_cents} />
+                <TickedMoney cents={data.expenses_cents} />
               </span>
             ),
           },
@@ -60,7 +73,7 @@ function OverviewPanel({ data }: { data: Overview }) {
             value: (
               <span className="mono">
                 {left < 0 && '\u2212'}
-                <Amount cents={Math.abs(left)} />
+                <TickedMoney cents={Math.abs(left)} />
               </span>
             ),
           },
@@ -71,13 +84,27 @@ function OverviewPanel({ data }: { data: Overview }) {
                   label: 'Cost of plants sold',
                   value: (
                     <span className="mono">
-                      <Amount cents={data.cost_cents} />
+                      <TickedMoney cents={data.cost_cents} />
                     </span>
                   ),
                 },
               ]),
-          { label: 'Orders', value: <span className="mono">{formatNumber(data.orders)}</span> },
-          { label: 'Bundles sold', value: <span className="mono">{formatNumber(data.bundles)}</span> },
+          {
+            label: 'Orders',
+            value: (
+              <span className="mono">
+                <TickedNumber value={data.orders} />
+              </span>
+            ),
+          },
+          {
+            label: 'Bundles sold',
+            value: (
+              <span className="mono">
+                <TickedNumber value={data.bundles} />
+              </span>
+            ),
+          },
         ]}
       />
       {data.orders === 0 ? (
@@ -188,7 +215,13 @@ function OverviewPanel({ data }: { data: Overview }) {
   )
 }
 
-function Expenses({ expenses, onRemove }: { expenses: Expense[]; onRemove: (expense: Expense) => void }) {
+type ExpensesProps = {
+  expenses: Expense[]
+  rowClass: (id: number) => string | undefined
+  onRemove: (expense: Expense) => void
+}
+
+function Expenses({ expenses, rowClass, onRemove }: ExpensesProps) {
   if (expenses.length === 0) {
     return (
       <p className="section-note">
@@ -213,7 +246,7 @@ function Expenses({ expenses, onRemove }: { expenses: Expense[]; onRemove: (expe
       </thead>
       <tbody>
         {expenses.map((expense) => (
-          <tr key={expense.id}>
+          <tr key={expense.id} className={rowClass(expense.id)}>
             <td className="nowrap">{formatDate(expense.spent_on)}</td>
             <th scope="row">{expense.category}</th>
             <td className="sub">{expense.note}</td>
@@ -241,6 +274,9 @@ export function Money() {
     api.expenses.list(addDays(todayString(), -(days - 1)), todayString()),
   )
 
+  const rows = useRowEffects()
+  const toast = useToast()
+
   const changed = () => {
     overview.reload()
     expenses.reload()
@@ -251,8 +287,13 @@ export function Money() {
       <PageHeader
         title="Money"
         lead="What came in and what went out. Revenue is what customers paid for plants, before fees and postage."
-        actions={<WindowPicker days={days} onChange={setDays} />}
+        actions={
+          <button type="button" className="button primary" onClick={() => setAdding(true)}>
+            Add an expense
+          </button>
+        }
       />
+      <WindowPicker days={days} onChange={setDays} />
       <div className="stack">
         <ResourceView
           resource={overview}
@@ -266,16 +307,9 @@ export function Money() {
         >
           {(data) => <OverviewPanel data={data} />}
         </ResourceView>
-        <Section
-          title="Expenses"
-          aside={
-            <button type="button" className="link-button" onClick={() => setAdding(true)}>
-              Add an expense
-            </button>
-          }
-        >
+        <Section title="Expenses">
           <ResourceView resource={expenses} skeleton={<SkeletonTable columns={5} rows={5} />}>
-            {(list) => <Expenses expenses={list} onRemove={setRemoving} />}
+            {(list) => <Expenses expenses={list} rowClass={rows.rowClass} onRemove={setRemoving} />}
           </ResourceView>
         </Section>
       </div>
@@ -283,8 +317,10 @@ export function Money() {
         <ExpenseDialog
           knownCategories={(expenses.data ?? []).map((expense) => expense.category)}
           onClose={() => setAdding(false)}
-          onSaved={() => {
+          onSaved={(expense) => {
             setAdding(false)
+            toast.done('Expense added')
+            rows.flash(expense.id)
             changed()
           }}
         />
@@ -297,6 +333,8 @@ export function Money() {
           onConfirm={async () => {
             await api.expenses.remove(removing.id)
             setRemoving(null)
+            toast.done('Expense deleted')
+            await rows.leave(removing.id)
             changed()
           }}
         >

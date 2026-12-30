@@ -1,0 +1,98 @@
+.getting-started {
+  max-width: 820px;
+  margin-bottom: 36px;
+  padding: 20px 22px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  animation: rise-in var(--smooth) var(--ease) both;
+}
+
+.getting-started-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.getting-started-head p {
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.getting-started ol {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.getting-started li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.getting-started li > div {
+  flex: 1;
+}
+
+.getting-started-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  transition:
+    background-color var(--slow) var(--ease),
+    border-color var(--slow) var(--ease);
+}
+
+.getting-started li.next .getting-started-mark {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.getting-started li.done .getting-started-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.getting-started-title {
+  font-weight: 600;
+}
+
+.getting-started li.done .getting-started-title {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.getting-started-detail {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.getting-started-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  color: var(--text-muted);
+}
+
+.getting-started-done .check {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.getting-started-done .link-button {
+  margin-left: 4px;
+}

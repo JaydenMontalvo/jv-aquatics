@@ -5,12 +5,15 @@ import { Link } from '../components/Link'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { Pagination } from '../components/Pagination'
-import { EmptyState, Notice, ResourceView, SkeletonTable } from '../components/States'
+import { EmptyState, ResourceView, SkeletonTable } from '../components/States'
 import { Tabs } from '../components/Tabs'
 import { LogSaleDialog } from '../dialogs/LogSaleDialog'
 import { MatchSaleDialog } from '../dialogs/MatchSaleDialog'
-import { useLocation } from '../hooks/useLocation'
+import { navigate, useLocation } from '../hooks/useLocation'
 import { useResource } from '../hooks/useResource'
+import { useRowEffects } from '../hooks/useRowEffects'
+import { useShop } from '../hooks/useShop'
+import { useToast } from '../hooks/useToast'
 import { formatDate } from '../lib/dates'
 import { channelLabel } from '../lib/labels'
 import { formatSold, formatUnits } from '../lib/units'
@@ -24,7 +27,19 @@ function unitNameOf(plants: Plant[], sale: Sale): string {
   return plants.find((plant) => plant.id === sale.plant_id)?.unit_name ?? 'unit'
 }
 
-function SalesTable({ page, plants, onRemove }: { page: SalesPage; plants: Plant[]; onRemove: (sale: Sale) => void }) {
+type RowClass = (id: number, base?: string) => string | undefined
+
+function SalesTable({
+  page,
+  plants,
+  rowClass,
+  onRemove,
+}: {
+  page: SalesPage
+  plants: Plant[]
+  rowClass: RowClass
+  onRemove: (sale: Sale) => void
+}) {
   return (
     <table className="table">
       <thead>
@@ -33,7 +48,7 @@ function SalesTable({ page, plants, onRemove }: { page: SalesPage; plants: Plant
           <th scope="col">Plant</th>
           <th scope="col">Sold through</th>
           <th scope="col">Sold</th>
-          <th scope="col" className="num">
+          <th scope="col" className="num wide-only">
             Price per bundle
           </th>
           <th scope="col" className="num">
@@ -46,7 +61,7 @@ function SalesTable({ page, plants, onRemove }: { page: SalesPage; plants: Plant
       </thead>
       <tbody>
         {page.items.map((sale) => (
-          <tr key={sale.id}>
+          <tr key={sale.id} className={rowClass(sale.id)}>
             <td className="nowrap">{formatDate(sale.sold_at)}</td>
             <th scope="row">
               {sale.plant_id !== null ? (
@@ -58,12 +73,12 @@ function SalesTable({ page, plants, onRemove }: { page: SalesPage; plants: Plant
               )}
             </th>
             <td>{channelLabel(sale.channel)}</td>
-            <td>
+            <td className="nowrap">
               {sale.plant_id !== null
                 ? formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants, sale))
                 : `${sale.quantity} on Etsy`}
             </td>
-            <td className="num">
+            <td className="num wide-only">
               <Money cents={sale.unit_price_cents} />
             </td>
             <td className="num">
@@ -81,7 +96,15 @@ function SalesTable({ page, plants, onRemove }: { page: SalesPage; plants: Plant
   )
 }
 
-function UnmatchedTable({ sales, onMatch }: { sales: Sale[]; onMatch: (sale: Sale) => void }) {
+function UnmatchedTable({
+  sales,
+  rowClass,
+  onMatch,
+}: {
+  sales: Sale[]
+  rowClass: RowClass
+  onMatch: (sale: Sale) => void
+}) {
   return (
     <table className="table">
       <thead>
@@ -104,7 +127,7 @@ function UnmatchedTable({ sales, onMatch }: { sales: Sale[]; onMatch: (sale: Sal
       </thead>
       <tbody>
         {sales.map((sale) => (
-          <tr key={sale.id}>
+          <tr key={sale.id} className={rowClass(sale.id)}>
             <td className="nowrap">{formatDate(sale.sold_at)}</td>
             <th scope="row" className="wrap-cell">
               {sale.listing_title ?? 'No title'}
@@ -133,13 +156,18 @@ export function Sales() {
   const view = query.view === 'unmatched' ? 'unmatched' : 'all'
   const [filters, setFilters] = useState<Filters>({ from: '', to: '', channel: '', plant: query.plant ?? '' })
   const [offset, setOffset] = useState(0)
-  const [logging, setLogging] = useState(false)
+  const [logging, setLogging] = useState(query.log === '1')
   const [matching, setMatching] = useState<Sale | null>(null)
   const [removing, setRemoving] = useState<Sale | null>(null)
-  // A message belongs to the view it happened in, so it does not follow the owner to the other tab.
-  const [notice, setNotice] = useState<{ view: string; text: string } | null>(null)
-  const message = notice?.view === view ? notice.text : null
-  const setMessage = (text: string | null) => setNotice(text === null ? null : { view, text })
+  const rows = useRowEffects()
+  const toast = useToast()
+  const { refreshCounts } = useShop()
+
+  const closeLogging = () => {
+    setLogging(false)
+    // The Home button opens this dialog through the address; tidy it once the dialog closes.
+    if (query.log) navigate('/sales')
+  }
 
   const plants = useResource('plants:all', () => api.plants.list(true))
   const customers = useResource('customers', api.customers.list)
@@ -167,7 +195,7 @@ export function Sales() {
     <>
       <PageHeader
         title="Sales"
-        lead="Every sale, from Etsy and in person. Etsy sales arrive through an import; log in-person sales here."
+        lead="Every sale, from Etsy and in person. Etsy sales come in through Import; add in-person sales here."
         actions={
           <button type="button" className="button primary" onClick={() => setLogging(true)} disabled={!plants.data}>
             Log a sale
@@ -184,7 +212,6 @@ export function Sales() {
           { id: 'unmatched', label: 'Waiting to be matched', count: sales.data?.unmatched_total },
         ]}
       />
-      {message && <Notice onDismiss={() => setMessage(null)}>{message}</Notice>}
 
       {view === 'all' && (
         <div className="filters">
@@ -261,7 +288,7 @@ export function Sales() {
                   These Etsy sales are recorded, but they have not come out of stock because the app does not know which
                   plant each listing is. Match a listing once and it is remembered.
                 </p>
-                <UnmatchedTable sales={page.items} onMatch={setMatching} />
+                <UnmatchedTable sales={page.items} rowClass={rows.rowClass} onMatch={setMatching} />
               </>
             )
           }
@@ -273,7 +300,7 @@ export function Sales() {
                 title="No sales yet"
                 action={
                   <>
-                    <button type="button" className="button primary" onClick={() => setLogging(true)}>
+                    <button type="button" className="button" onClick={() => setLogging(true)}>
                       Log a sale
                     </button>
                     <Link to="/import" className="button">
@@ -288,7 +315,7 @@ export function Sales() {
           }
           return (
             <>
-              <SalesTable page={page} plants={plants.data ?? []} onRemove={setRemoving} />
+              <SalesTable page={page} plants={plants.data ?? []} rowClass={rows.rowClass} onRemove={setRemoving} />
               <Pagination offset={offset} pageSize={PAGE_SIZE} total={page.total} noun="sales" onChange={setOffset} />
             </>
           )
@@ -299,12 +326,14 @@ export function Sales() {
         <LogSaleDialog
           plants={activePlants}
           customers={customers.data ?? []}
-          onClose={() => setLogging(false)}
+          onClose={closeLogging}
           onSaved={(sale) => {
-            setLogging(false)
-            setMessage(
-              `Logged ${formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants.data ?? [], sale))} of ${sale.plant_name}. Stock has been updated.`,
+            closeLogging()
+            toast.done(
+              `Sale logged: ${formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants.data ?? [], sale))} of ${sale.plant_name}`,
             )
+            rows.flash(sale.id)
+            refreshCounts()
             setOffset(0)
             sales.reload()
             plants.reload()
@@ -316,17 +345,20 @@ export function Sales() {
           sale={matching}
           plants={activePlants}
           onClose={() => setMatching(null)}
-          onMatched={(result, plant) => {
+          onMatched={async (result, plant) => {
+            const matched = matching.id
             setMatching(null)
             const others =
               result.also_matched === 0
                 ? ''
                 : result.also_matched === 1
-                  ? ' 1 other waiting sale of the same listing was matched automatically.'
-                  : ` ${result.also_matched} other waiting sales of the same listing were matched automatically.`
-            setMessage(
+                  ? ' 1 other waiting sale of the same listing was matched too.'
+                  : ` ${result.also_matched} other waiting sales of the same listing were matched too.`
+            toast.done(
               `Matched to ${plant.name}: ${formatUnits(result.sale.units, plant.unit_name)} came out of stock.${others}`,
             )
+            refreshCounts()
+            await rows.leave(matched)
             sales.reload()
             plants.reload()
           }}
@@ -340,7 +372,9 @@ export function Sales() {
           onConfirm={async () => {
             await api.sales.remove(removing.id)
             setRemoving(null)
-            setMessage('The sale was removed.')
+            toast.done('Sale removed')
+            refreshCounts()
+            await rows.leave(removing.id)
             sales.reload()
             plants.reload()
           }}

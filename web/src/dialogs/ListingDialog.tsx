@@ -39,7 +39,7 @@ export function ListingDialog({ plant, listing, onSaved, onClose }: Props) {
   return (
     <FormDialog
       title={listing ? 'Edit Etsy listing' : `Add an Etsy listing for ${plant.name}`}
-      submitLabel={listing ? 'Save changes' : 'Add listing'}
+      submitLabel={listing ? 'Save listing' : 'Add listing'}
       onSubmit={submit}
       onClose={onClose}
       wide
