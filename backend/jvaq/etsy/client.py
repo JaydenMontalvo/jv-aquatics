@@ -216,7 +216,7 @@ def receipt_lines(receipt: dict[str, Any]) -> list[dict[str, Any]]:
         lines.append(
             {
                 "external_order_id": order_id,
-                "external_line_id": f"{order_id}:{transaction_id}",
+                "external_line_id": f"{order_id}-{transaction_id}",  # same form as the CSV importer
                 "external_listing_id": _text(transaction.get("listing_id")),
                 "sku": _text(transaction.get("sku")),
                 "listing_title": str(transaction.get("title") or "").strip(),

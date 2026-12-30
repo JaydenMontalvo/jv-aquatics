@@ -143,7 +143,7 @@ def test_receipt_lines_keep_what_was_sold_and_nothing_about_the_buyer():
     first, second = receipt_lines(RECEIPT)
     assert first == {
         "external_order_id": "3001",
-        "external_line_id": "3001:9001",
+        "external_line_id": "3001-9001",
         "external_listing_id": "555",
         "sku": "ROT-5",
         "listing_title": "Rotala rotundifolia, 5 stems",
