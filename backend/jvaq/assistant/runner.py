@@ -118,6 +118,27 @@ def _result_text(content) -> str:
     return ""
 
 
+def build_command(executable: str, model: str, config_path: Path, system_path: Path) -> list[str]:
+    """The exact command that runs one turn.
+
+    Three things here are what limit the model to this app's tools:
+      --tools ""            switches off every built-in tool (files, shell, web)
+      --strict-mcp-config   ignores any other tool servers configured on this computer
+      --allowedTools        names this app's tools, and only those
+    """
+    allowed = [f"{TOOL_PREFIX}{tool.__name__}" for tool in tools.ALL_TOOLS]
+    return [
+        executable, "--print",
+        "--model", model,
+        "--output-format", "stream-json", "--verbose",
+        "--tools", "",
+        "--strict-mcp-config", "--mcp-config", str(config_path),
+        "--no-session-persistence",
+        "--system-prompt-file", str(system_path),
+        "--allowedTools", *allowed,
+    ]  # fmt: skip
+
+
 class ClaudeCodeRunner:
     def __init__(self, executable: str | None = None, fixed_now: str | None = None) -> None:
         self._executable = executable
@@ -160,17 +181,7 @@ class ClaudeCodeRunner:
                 config["mcpServers"][SERVER_NAME]["env"][NOW_ENV_VAR] = self._fixed_now
             config_path.write_text(json.dumps(config), encoding="utf-8")
             system_path.write_text(system, encoding="utf-8")
-            allowed = [f"{TOOL_PREFIX}{tool.__name__}" for tool in tools.ALL_TOOLS]
-            command = [
-                executable, "--print",
-                "--model", model,
-                "--output-format", "stream-json", "--verbose",
-                "--tools", "",                       # none of the CLI's own tools
-                "--strict-mcp-config", "--mcp-config", str(config_path),
-                "--no-session-persistence",
-                "--system-prompt-file", str(system_path),
-                "--allowedTools", *allowed,
-            ]  # fmt: skip
+            command = build_command(executable, model, config_path, system_path)
             try:
                 completed = subprocess.run(
                     command,

@@ -14,6 +14,7 @@ then says that the figures leave Etsy out.
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from dataclasses import dataclass
 from datetime import timedelta
@@ -30,6 +31,10 @@ HIDE_ETSY_SQL = "CREATE TEMP VIEW sales AS SELECT * FROM main.sales WHERE channe
 ETSY_HIDDEN_NOTE = (
     "Sales made through Etsy are hidden from the assistant by a setting, so sales "
     "figures here cover in-person sales only. Stock levels are complete."
+)
+PACE_HIDDEN_ADVICE = (
+    "Selling pace is not shown: Etsy sales are hidden from the assistant, and pace from "
+    "in-person sales alone would be misleading."
 )
 MAX_ROWS = 40
 
@@ -84,8 +89,10 @@ def dollars(value: Any) -> Any:
     return value
 
 
-def _wrap(result: dict, sees_etsy: bool) -> dict:
+def _wrap(ctx: ToolContext, result: dict, sees_etsy: bool) -> dict:
     result = dollars(result)
+    # Every result carries the date it describes, so the model never has to assume one.
+    result["as_of"] = ctx.clock.today().isoformat()
     if not sees_etsy:
         result["visibility_note"] = ETSY_HIDDEN_NOTE
     return result
@@ -96,7 +103,8 @@ def _plant_row(conn: sqlite3.Connection, plant: str) -> dict:
     row = plants.find_by_name(conn, plant)
     if row is None:
         like = conn.execute(
-            "SELECT * FROM plants WHERE name LIKE ? ORDER BY name", (f"%{plant.strip()}%",)
+            "SELECT * FROM plants WHERE instr(lower(name), lower(?)) > 0 ORDER BY name",
+            (plant.strip(),),
         ).fetchall()
         if len(like) == 1:
             row = like[0]
@@ -126,7 +134,7 @@ def shop_overview(ctx: ToolContext, days: int = 90) -> dict:
     by week, with the best-selling plants and total expenses."""
     conn, sees = ctx.read()
     try:
-        return _wrap(insights.overview(conn, ctx.clock, days=_days(days)), sees)
+        return _wrap(ctx, insights.overview(conn, ctx.clock, days=_days(days)), sees)
     finally:
         conn.close()
 
@@ -136,7 +144,17 @@ def stock_report(ctx: ToolContext, days: int = 60) -> dict:
     propagation, days it was out of stock, and a status. Most urgent first."""
     conn, sees = ctx.read()
     try:
-        return _wrap(insights.stock_insight(conn, ctx.clock, days=_days(days)), sees)
+        report = insights.stock_insight(conn, ctx.clock, days=_days(days))
+        if not sees:
+            # How fast a plant sells cannot be known without the Etsy sales, and a pace
+            # worked out from in-person sales alone gives confidently wrong advice.
+            for plant in report["plants"]:
+                plant.update(
+                    units_sold=None, units_per_week=None, weeks_of_cover=None,
+                    status="out" if plant["stock_units"] <= 0 else "unknown",
+                    advice=PACE_HIDDEN_ADVICE,
+                )  # fmt: skip
+        return _wrap(ctx, report, sees)
     finally:
         conn.close()
 
@@ -149,7 +167,9 @@ def find_plants(ctx: ToolContext, search: str = "") -> dict:
         wanted = search.strip().casefold()
         if wanted:
             rows = [p for p in rows if wanted in p["name"].casefold()]
-        return _wrap({"count": len(rows), "plants": [_brief(p) for p in rows[:MAX_ROWS]]}, sees)
+        return _wrap(
+            ctx, {"count": len(rows), "plants": [_brief(p) for p in rows[:MAX_ROWS]]}, sees
+        )
     finally:
         conn.close()
 
@@ -161,8 +181,16 @@ def plant_details(ctx: ToolContext, plant: str) -> dict:
     try:
         found = _plant_row(conn, plant)
         detail = plants.plant_detail(conn, ctx.clock, found["id"])
+        if not sees:
+            # Individual Etsy sales would show up here as stock changes and as the price
+            # copied onto a listing, so both are left out.
+            detail["movements"] = [
+                m for m in detail["movements"] if m["reason"] not in ("sale", "sale_reversal")
+            ]
+            for listing in detail["listings"]:
+                listing.pop("price_cents", None)
         detail["movements"] = detail["movements"][:10]
-        return _wrap(detail, sees)
+        return _wrap(ctx, detail, sees)
     finally:
         conn.close()
 
@@ -196,7 +224,7 @@ def sales_breakdown(ctx: ToolContext, days: int = 90, group_by: str = "plant") -
         columns = ("bundles", "units", "revenue_cents", "sale_lines")
         items = [{group_by: r["grp"], **{k: r[k] for k in columns}} for r in rows]
         result = {"days": days, "from": since, "group_by": group_by, "rows": items[:MAX_ROWS]}
-        return _wrap(result, sees)
+        return _wrap(ctx, result, sees)
     finally:
         conn.close()
 
@@ -208,7 +236,7 @@ def propagation_batches(ctx: ToolContext, status: str = "growing") -> dict:
     conn, sees = ctx.read()
     try:
         rows = batches.list_batches(conn, ctx.clock, status=status)
-        return _wrap({"status": status, "count": len(rows), "batches": rows[:MAX_ROWS]}, sees)
+        return _wrap(ctx, {"status": status, "count": len(rows), "batches": rows[:MAX_ROWS]}, sees)
     finally:
         conn.close()
 
@@ -237,7 +265,7 @@ def growing_candidates(ctx: ToolContext, limit: int = 8) -> dict:
                 item for item in data["excluded"] if "stocked" not in item["reason"].casefold()
             ],
         }
-        return _wrap(result, sees)
+        return _wrap(ctx, result, sees)
     finally:
         conn.close()
 
@@ -248,7 +276,7 @@ def lookup_species(ctx: ToolContext, search: str) -> dict:
     conn, sees = ctx.read()
     try:
         rows = catalog.list_catalog(conn, search=search)
-        return _wrap({"count": len(rows), "species": rows[:15]}, sees)
+        return _wrap(ctx, {"count": len(rows), "species": rows[:15]}, sees)
     finally:
         conn.close()
 
@@ -273,7 +301,7 @@ def expenses_summary(ctx: ToolContext, days: int = 90) -> dict:
             "total_cents": sum(totals.values()),
             "by_category": by_category,
         }
-        return _wrap(result, sees)
+        return _wrap(ctx, result, sees)
     finally:
         conn.close()
 
@@ -314,6 +342,8 @@ def propose_change(
     if reason is not None:
         payload["reason"] = reason
     if price_usd is not None:
+        if isinstance(price_usd, bool) or not math.isfinite(float(price_usd)):
+            raise Invalid("price_usd must be a number")
         payload["price_cents"] = round(float(price_usd) * 100)
     if low_stock_bundles is not None:
         payload["low_stock_bundles"] = low_stock_bundles
@@ -340,7 +370,7 @@ def propose_change(
         "filed": True,
         "suggestion_id": proposal["id"],
         "status": "waiting for the owner to approve",
-        "summary": proposal["summary"],
+        "what_the_owner_will_see": proposal["change"],
     }
 
 

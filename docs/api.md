@@ -3,6 +3,11 @@
 The backend serves this JSON API on `http://127.0.0.1:8420` and the built web app from
 the same origin. It binds to loopback only: the database holds business records.
 
+Requests are only accepted when they are addressed to a local host name (`127.0.0.1` or
+`localhost`), and a request that changes anything is refused if it carries an `Origin`
+from another site. Both are answered with `403`. This stops other pages open in the same
+browser from reading or changing the shop's records.
+
 Types are written TypeScript-style. All money is integer **cents**. Timestamps are ISO
 8601 UTC strings; dates are `YYYY-MM-DD`. Errors are `{ "error": string }` with a 4xx
 status (`400` invalid input, `404` not found, `409` conflict such as a duplicate name).
@@ -122,6 +127,11 @@ A manual sale that would take stock below zero is rejected with `400`. Imported 
 are never rejected for stock: the shop did sell them, so stock may go negative and the
 plant is flagged on the dashboard as needing a count.
 
+An imported sale dated before the plant's stock was last counted (opening stock, a
+stock-list import, or a count correction) is stored with `stock_applied: false` and does
+not change stock: the count already reflects it. This is what lets a shop enter its
+current stock and then import years of past sales.
+
 Matching with `remember: true` creates a listing from the sale's title, SKU and listing
 id, then matches every other unmatched sale that fits it (`also_matched`).
 
@@ -218,7 +228,8 @@ What each kind does:
   `channel`, `customer`, `note`): past sales from the shop's own records. `price` is per
   bundle. A row whose plant name is unknown is `unmatched`.
 - **`etsy_order_items`**: the "Order Items" CSV from Etsy Shop Manager, unchanged. Each
-  row becomes an Etsy sale. Rows are matched to listings; unmatched rows are imported
+  row becomes an Etsy sale. The file must have a `Transaction ID` column, which is what
+  identifies a line across a file import and an Etsy sync. Rows are matched to listings; unmatched rows are imported
   with no plant and wait in the matching queue. Re-importing a file creates nothing new.
 - **`google_trends`**: a Google Trends "Interest over time" CSV. Stores the series for
   each search term in the file.
@@ -331,7 +342,11 @@ type Proposal = {
   id: number; conversation_id: number | null; message_id: number | null
   kind: 'adjust_stock' | 'set_price' | 'set_low_stock' | 'start_propagation' | 'add_plant_note'
   payload: Record<string, unknown>
-  summary: string; rationale: string
+  summary: string              // the assistant's own one-line description
+  change: string               // what approving would do, written by the app from the
+                               // payload with before and after values. Show this one
+                               // as the statement of fact; `summary` is the model's words.
+  rationale: string
   status: 'pending' | 'approved' | 'rejected' | 'failed'
   result: string | null; created_at: string; decided_at: string | null
 }

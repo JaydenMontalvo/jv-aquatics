@@ -192,7 +192,9 @@ CREATE TABLE IF NOT EXISTS proposals (
         CHECK (kind IN ('adjust_stock', 'set_price', 'set_low_stock',
                         'start_propagation', 'add_plant_note')),
     payload         TEXT    NOT NULL,     -- JSON, validated per kind
-    summary         TEXT    NOT NULL,     -- one line a person can read
+    summary         TEXT    NOT NULL,     -- the assistant's one-line description
+    change          TEXT    NOT NULL DEFAULT '',  -- what would change, written by the app
+                                          -- from the payload, never by the model
     rationale       TEXT    NOT NULL,
     status          TEXT    NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'approved', 'rejected', 'failed')),

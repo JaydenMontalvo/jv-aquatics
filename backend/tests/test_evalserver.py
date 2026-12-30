@@ -110,7 +110,7 @@ def test_the_endpoint_runs_the_assistant_and_reports_tools_and_suggestions(eval_
     assert content == (
         "Suggested a new price.\n\n---\n"
         "tools_used: plant_details, propose_change\n"
-        "suggestions_filed: set_price(Hornwort)"
+        "suggestions_filed: set_price(Hornwort, $5.50)"
     )
     assert seen["system"] == "Custom instructions" and seen["model"] == "haiku"
     assert seen["prompt"] == "Change the Hornwort price"

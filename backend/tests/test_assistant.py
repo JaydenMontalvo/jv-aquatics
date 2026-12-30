@@ -14,7 +14,7 @@ from jvaq.assistant.mcp_server import bind, build_server
 from jvaq.assistant.runner import AgentReply, ScriptedRunner, parse_stream
 from jvaq.errors import Conflict, Invalid, NotFound
 from jvaq.services import plants, sales, settings
-from tests.helpers import assert_stock_invariant, make_plant, stock_of
+from tests.helpers import all_text, assert_stock_invariant, make_plant, stock_of
 
 
 @pytest.fixture
@@ -45,19 +45,12 @@ class TestReadOnly:
         conn.close()
 
     def test_no_reading_tool_changes_any_table(self, ctx, conn, shop):
-        before = conn.execute("SELECT total_changes()").fetchone()[0]
-        snapshot = {
-            table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            for table in ("plants", "sales", "stock_movements", "proposals", "settings")
-        }
+        before = all_text(conn)
         for tool in tools.READ_TOOLS:
             arguments = {"plant_details": {"plant": "Rotala"}, "lookup_species": {"search": "moss"}}
             assert "error" not in tool(ctx, **arguments.get(tool.__name__, {}))
-        after = {
-            table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in snapshot
-        }
-        assert after == snapshot
-        assert conn.execute("SELECT total_changes()").fetchone()[0] == before
+        # Every value in every table is unchanged, not just the row counts.
+        assert all_text(conn) == before
 
 
 class TestEtsyVisibility:
