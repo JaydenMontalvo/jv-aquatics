@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from jvaq import __version__, db
-from jvaq.api import assistant, etsy, imports, inventory, reporting, selling
+from jvaq.access import COOKIE, AccessControl, is_home_network_address
+from jvaq.api import access, assistant, etsy, imports, inventory, reporting, selling
 from jvaq.assistant.runner import AgentRunner, ClaudeCodeRunner
 from jvaq.clock import Clock
 from jvaq.errors import AppError, Conflict, Invalid, NotFound
@@ -30,6 +31,7 @@ ROUTERS = (
     imports.router,
     assistant.router,
     etsy.router,
+    access.router,
 )
 
 _STATUS = {NotFound: 404, Invalid: 400, Conflict: 409}
@@ -37,6 +39,11 @@ _STATUS = {NotFound: 404, Invalid: 400, Conflict: 409}
 # The names this computer answers to. Requests addressed to anything else are refused.
 LOCAL_HOSTNAMES = {"127.0.0.1", "localhost", "::1"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# A device that has not been paired yet may still ask whether it is paired, and pair.
+OPEN_TO_UNPAIRED = {"/api/access", "/api/access/pair"}
+# Only the computer running the app may do these. Etsy sends the browser back to a
+# localhost address, and un-pairing every device is the owner's call.
+THIS_COMPUTER_ONLY = {"/api/etsy/connect", "/api/etsy/callback", "/api/access/forget"}
 
 
 def _hostname(value: str) -> str:
@@ -50,18 +57,21 @@ def create_app(
     clock: Clock | None = None,
     extra_routers: Sequence[APIRouter] = (),
     assistant_runner: AgentRunner | None = None,
+    access_control: AccessControl | None = None,
 ) -> FastAPI:
     """The app for one database file.
 
     `web_dir` is the built web app to serve; by default `jvaq/web_dist` if present.
     `extra_routers` are added before the web app's catch-all route.
     `assistant_runner` replaces the model runner; tests pass a scripted one.
+    `access_control` switches on phone access; by default only this computer is served.
     """
     app = FastAPI(title="JV Aquatics", version=__version__, docs_url="/api/docs", redoc_url=None)
     app.state.db_path = Path(db_path)
     app.state.clock = clock or Clock()
     app.state.preview_store = PreviewStore()
     app.state.assistant_runner = assistant_runner or ClaudeCodeRunner()
+    app.state.access = access_control or AccessControl()
 
     conn = db.connect(app.state.db_path)
     try:
@@ -85,7 +95,7 @@ def _error(status: int, message: str) -> JSONResponse:
 
 
 def _add_local_only_guard(app: FastAPI) -> None:
-    """Refuse requests that did not come from this app's own page on this computer.
+    """Refuse requests that did not come from this app's own page on a device it trusts.
 
     Listening on 127.0.0.1 keeps other machines out, but not other web pages: any page
     open in the same browser can send requests to a local port. Two checks close that.
@@ -96,19 +106,49 @@ def _add_local_only_guard(app: FastAPI) -> None:
     A request that changes something must not carry a foreign Origin. Browsers attach
     Origin to cross-site POSTs, so a form or script on another site cannot approve a
     suggestion or start a sync. Requests with no Origin (curl, tests) are allowed.
+
+    With phone access on, Host may also be this computer's literal home-network address,
+    and a third check applies: a device other than this computer must be paired before
+    it can reach anything under /api.
     """
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
-        if _hostname(request.headers.get("host", "")) not in LOCAL_HOSTNAMES:
+        control: AccessControl = request.app.state.access
+        host = _hostname(request.headers.get("host", ""))
+        by_address = control.phone_mode and is_home_network_address(host)
+        if host not in LOCAL_HOSTNAMES and not by_address:
             return _error(403, "This app only answers on this computer")
         origin = request.headers.get("origin")
-        foreign = origin is not None and (
-            (urlsplit(origin).hostname or "").lower() not in LOCAL_HOSTNAMES
-        )
-        if request.method not in SAFE_METHODS and foreign:
-            return _error(403, "This request came from another site and was refused")
+        if request.method not in SAFE_METHODS and origin is not None:
+            origin_host = (urlsplit(origin).hostname or "").lower()
+            # The app's own page has the same host as the request it sends.
+            if origin_host not in LOCAL_HOSTNAMES and origin_host != host:
+                return _error(403, "This request came from another site and was refused")
+
+        path = request.url.path.rstrip("/") or "/"
+        guarded = path == "/openapi.json" or path == "/api" or path.startswith("/api/")
+        here = control.is_this_computer(request.client.host if request.client else None)
+        if guarded and not here:
+            if path in THIS_COMPUTER_ONLY:
+                return _error(403, "Do this on the computer that runs the app")
+            if path not in OPEN_TO_UNPAIRED and not _is_paired(request, control):
+                return JSONResponse(
+                    status_code=401,
+                    content={"error": "This device is not paired yet", "pair": True},
+                )
         return await call_next(request)
+
+
+def _is_paired(request: Request, control: AccessControl) -> bool:
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return False
+    conn = db.connect(request.app.state.db_path)
+    try:
+        return control.is_paired(conn, request.app.state.clock, token)
+    finally:
+        conn.close()
 
 
 def _add_error_handlers(app: FastAPI) -> None:

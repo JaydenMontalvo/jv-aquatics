@@ -364,6 +364,43 @@ type Proposal = {
 | `POST /api/proposals/{id}/approve` | | `Proposal`. Applies the change; status becomes `approved` or `failed`. |
 | `POST /api/proposals/{id}/reject` | `{ note?: string }` | `Proposal` |
 
+## Using it from a phone
+
+By default the app answers only on the computer it runs on. Started with
+`jvaq serve --phone`, it also answers on the home network, so a phone on the same Wi-Fi
+can use it. In that mode every request from another device must come from a device that
+has been paired with a PIN.
+
+- When the server starts it makes a new six-digit PIN and prints it, with the address to
+  open, in the terminal. The PIN is also shown in Settings **on the computer itself**.
+- A phone opens the address, is asked for the PIN once, and is then remembered (a cookie
+  that lasts 180 days and survives restarts). A new PIN each start only matters for
+  pairing a new device.
+- Five wrong PINs lock pairing for five minutes.
+
+```ts
+type Access = {
+  phone_mode: boolean          // the server was started with --phone
+  this_computer: boolean       // this request came from the computer running the app
+  paired: boolean              // this device may use the API (always true on this computer)
+  phone_url: string | null     // address to open on the phone, e.g. http://192.168.1.20:8420
+  pin: string | null           // only ever sent to this computer, never to a phone
+  paired_devices: number
+}
+```
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /api/access` | | `Access`. Always allowed, paired or not. |
+| `POST /api/access/pair` | `{ pin: string }` | `Access` and sets the device cookie. `400` for a wrong PIN, `429` when locked. |
+| `POST /api/access/forget` | | `Access`. Only from this computer: un-pairs every device. |
+
+Every other `/api/*` request from an unpaired device gets `401 { "error": "This device
+is not paired yet", "pair": true }`. The interface should then show the PIN screen.
+
+Connecting to Etsy can only be started on the computer itself, because Etsy sends the
+browser back to a `localhost` address.
+
 ## Settings
 
 ```ts

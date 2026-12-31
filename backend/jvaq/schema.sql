@@ -203,6 +203,13 @@ CREATE TABLE IF NOT EXISTS proposals (
     decided_at      TEXT
 );
 
+-- Phones allowed to use the app over the home network. Only the SHA-256 of each
+-- device's token is kept, so this table cannot be used to pose as a paired phone.
+CREATE TABLE IF NOT EXISTS paired_devices (
+    token_hash TEXT PRIMARY KEY,
+    paired_at  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL

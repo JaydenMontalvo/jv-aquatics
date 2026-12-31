@@ -15,8 +15,9 @@ from jvaq.paths import CATALOG_CSV, default_db_path
 from jvaq.services import catalog
 
 DEFAULT_PORT = 8420
-# Loopback only: the database holds business records and the API has no login.
+# Loopback unless --phone is given: the database holds business records.
 HOST = "127.0.0.1"
+EVERY_ADDRESS = "0.0.0.0"
 
 
 def prepare_database(path: Path) -> sqlite3.Connection:
@@ -31,11 +32,34 @@ def prepare_database(path: Path) -> sqlite3.Connection:
 def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
+    from jvaq.access import AccessControl, home_network_addresses
     from jvaq.api.app import create_app
 
     prepare_database(args.db).close()
+    control = AccessControl(
+        phone_mode=args.phone,
+        port=args.port,
+        addresses=home_network_addresses() if args.phone else [],
+    )
     print(f"JV Aquatics is running at http://{HOST}:{args.port} (Ctrl+C to stop)")
-    uvicorn.run(create_app(args.db), host=HOST, port=args.port, log_level="warning")
+    if args.phone:
+        print()
+        if control.phone_url:
+            print(f"  On your phone (same Wi-Fi), open:  {control.phone_url}")
+            for other in control.addresses[1:]:
+                print(f"  If that does not load, try:        http://{other}:{args.port}")
+        else:
+            print("  Could not work out this computer's Wi-Fi address. Run ipconfig, then")
+            print(f"  open http://<IPv4 Address>:{args.port} on your phone.")
+        print(f"  PIN for a new phone:               {control.pin}")
+        print()
+        print("  If Windows asks, allow access on Private networks only.")
+    uvicorn.run(
+        create_app(args.db, access_control=control),
+        host=EVERY_ADDRESS if args.phone else HOST,
+        port=args.port,
+        log_level="warning",
+    )
 
 
 def _init(args: argparse.Namespace) -> None:
@@ -82,6 +106,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     serve = commands.add_parser("serve", help="run the app on this computer")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument(
+        "--phone",
+        action="store_true",
+        help="also answer on the home network, to devices paired with the start-up PIN",
+    )
     add_db_option(serve)
     serve.set_defaults(run=_serve)
 
