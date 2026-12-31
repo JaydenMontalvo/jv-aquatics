@@ -41,7 +41,7 @@ export function StartBatchDialog({ plants, onSaved, onClose }: StartProps) {
   }
 
   return (
-    <FormDialog title="Start a batch" submitLabel="Start batch" onSubmit={submit} onClose={onClose} wide>
+    <FormDialog title="Start a batch" submitLabel="Start batch" onSubmit={submit} onClose={onClose}>
       <FieldRow>
         <Field label="Plant" error={errors.plant}>
           {(control) => (
@@ -107,12 +107,7 @@ export function HarvestDialog({ batch, unitName, onSaved, onClose }: FinishProps
   }
 
   return (
-    <FormDialog
-      title={`Harvest ${batch.plant_name}`}
-      submitLabel="Harvest and add to stock"
-      onSubmit={submit}
-      onClose={onClose}
-    >
+    <FormDialog title={`${batch.plant_name} harvested`} submitLabel="Add to stock" onSubmit={submit} onClose={onClose}>
       <p>
         Count what came out of this batch. That number is added to the stock for {batch.plant_name}, and the batch is
         marked as finished.

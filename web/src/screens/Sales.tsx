@@ -1,25 +1,27 @@
 import { useState } from 'react'
 import { api } from '../api'
-import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Card, Row, Rows } from '../components/Card'
+import { Collapsible } from '../components/Collapsible'
+import { Dialog } from '../components/Dialog'
 import { Link } from '../components/Link'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
-import { Pagination } from '../components/Pagination'
-import { EmptyState, ResourceView, SkeletonTable } from '../components/States'
-import { Tabs } from '../components/Tabs'
-import { LogSaleDialog } from '../dialogs/LogSaleDialog'
+import { Segmented } from '../components/Segmented'
+import { EmptyState, ResourceView, SkeletonRows } from '../components/States'
+import { LogSaleSheet } from '../dialogs/LogSaleSheet'
 import { MatchSaleDialog } from '../dialogs/MatchSaleDialog'
 import { navigate, useLocation } from '../hooks/useLocation'
 import { useResource } from '../hooks/useResource'
 import { useRowEffects } from '../hooks/useRowEffects'
 import { useShop } from '../hooks/useShop'
+import { useSubmit } from '../hooks/useSubmit'
 import { useToast } from '../hooks/useToast'
-import { formatDate } from '../lib/dates'
+import { formatDate, formatDayMonth } from '../lib/dates'
 import { channelLabel } from '../lib/labels'
-import { formatSold, formatUnits } from '../lib/units'
-import type { Plant, Sale, SalesPage } from '../types'
+import { formatBundles, formatSold, formatUnits, pluralize } from '../lib/units'
+import type { Plant, Sale } from '../types'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 30
 
 type Filters = { from: string; to: string; channel: '' | 'side' | 'etsy'; plant: string }
 
@@ -27,316 +29,279 @@ function unitNameOf(plants: Plant[], sale: Sale): string {
   return plants.find((plant) => plant.id === sale.plant_id)?.unit_name ?? 'unit'
 }
 
-type RowClass = (id: number, base?: string) => string | undefined
-
-function SalesTable({
-  page,
-  plants,
-  rowClass,
-  onRemove,
-}: {
-  page: SalesPage
-  plants: Plant[]
-  rowClass: RowClass
-  onRemove: (sale: Sale) => void
-}) {
-  return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Plant</th>
-          <th scope="col">Sold through</th>
-          <th scope="col">Sold</th>
-          <th scope="col" className="num wide-only">
-            Price per bundle
-          </th>
-          <th scope="col" className="num">
-            Total
-          </th>
-          <th scope="col">
-            <span className="visually-hidden">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {page.items.map((sale) => (
-          <tr key={sale.id} className={rowClass(sale.id)}>
-            <td className="nowrap">{formatDate(sale.sold_at)}</td>
-            <th scope="row">
-              {sale.plant_id !== null ? (
-                <Link to={`/plants/${sale.plant_id}`} className="row-link">
-                  {sale.plant_name}
-                </Link>
-              ) : (
-                <span className="sub">Waiting to be matched</span>
-              )}
-            </th>
-            <td>{channelLabel(sale.channel)}</td>
-            <td className="nowrap">
-              {sale.plant_id !== null
-                ? formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants, sale))
-                : `${sale.quantity} on Etsy`}
-            </td>
-            <td className="num wide-only">
-              <Money cents={sale.unit_price_cents} />
-            </td>
-            <td className="num">
-              <Money cents={sale.total_cents} />
-            </td>
-            <td className="actions">
-              <button type="button" className="link-button quiet" onClick={() => onRemove(sale)}>
-                Remove<span className="visually-hidden"> sale of {sale.plant_name ?? sale.listing_title}</span>
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
+function soldText(plants: Plant[], sale: Sale): string {
+  return sale.plant_id === null
+    ? `${sale.quantity} sold on Etsy`
+    : sale.units_per_bundle > 1
+      ? formatBundles(sale.quantity)
+      : formatUnits(sale.quantity, unitNameOf(plants, sale))
 }
 
-function UnmatchedTable({
-  sales,
-  rowClass,
-  onMatch,
-}: {
-  sales: Sale[]
-  rowClass: RowClass
-  onMatch: (sale: Sale) => void
-}) {
+type DetailProps = { sale: Sale; plants: Plant[]; onRemoved: () => void; onClose: () => void }
+
+/** One sale in full, with the option to remove it. Removing asks first and says what it does. */
+function SaleDetail({ sale, plants, onRemoved, onClose }: DetailProps) {
+  const [confirming, setConfirming] = useState(false)
+  const { busy, error, run } = useSubmit()
+  const backInStock =
+    sale.stock_applied && sale.plant_name
+      ? `This removes the sale and puts ${formatUnits(sale.units, unitNameOf(plants, sale))} of ${sale.plant_name} back in stock.`
+      : 'This removes the sale. Stock does not change, because it was never matched to a plant.'
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Title on Etsy</th>
-          <th scope="col" className="num">
-            Sold
-          </th>
-          <th scope="col" className="num">
-            Price each
-          </th>
-          <th scope="col" className="num">
-            Total
-          </th>
-          <th scope="col">
-            <span className="visually-hidden">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {sales.map((sale) => (
-          <tr key={sale.id} className={rowClass(sale.id)}>
-            <td className="nowrap">{formatDate(sale.sold_at)}</td>
-            <th scope="row" className="wrap-cell">
-              {sale.listing_title ?? 'No title'}
-            </th>
-            <td className="num">{sale.quantity}</td>
-            <td className="num">
-              <Money cents={sale.unit_price_cents} />
-            </td>
-            <td className="num">
-              <Money cents={sale.total_cents} />
-            </td>
-            <td className="actions">
-              <button type="button" className="button small" onClick={() => onMatch(sale)}>
-                Match<span className="visually-hidden"> {sale.listing_title}</span>
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Dialog title={sale.plant_name ?? 'Etsy sale'} onClose={onClose}>
+      <div className="dialog-body">
+        <Rows>
+          <Row
+            title="Sold"
+            end={
+              sale.plant_id === null
+                ? `${sale.quantity} on Etsy`
+                : formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants, sale))
+            }
+          />
+          <Row title="When" end={formatDate(sale.sold_at)} />
+          <Row title="Through" end={channelLabel(sale.channel)} />
+          <Row title="Price per bundle" end={<Money cents={sale.unit_price_cents} />} />
+          <Row title="Total" end={<Money cents={sale.total_cents} />} />
+          {sale.customer_name && <Row title="Customer" end={sale.customer_name} />}
+          {sale.note && <Row title="Note" sub={sale.note} />}
+        </Rows>
+        {confirming && (
+          <p className="dialog-sum" role="alert">
+            {backInStock}
+          </p>
+        )}
+      </div>
+      {error && (
+        <p className="dialog-error" role="alert">
+          {error}
+        </p>
+      )}
+      <footer className="dialog-foot">
+        <button type="button" className="button" onClick={confirming ? () => setConfirming(false) : onClose}>
+          {confirming ? 'Keep it' : 'Close'}
+        </button>
+        {confirming ? (
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await api.sales.remove(sale.id)
+                onRemoved()
+              })
+            }
+          >
+            {busy ? 'Working' : 'Yes, remove it'}
+          </button>
+        ) : (
+          <button type="button" className="button" onClick={() => setConfirming(true)}>
+            Remove this sale
+          </button>
+        )}
+      </footer>
+    </Dialog>
   )
 }
 
 export function Sales() {
   const { query } = useLocation()
-  const view = query.view === 'unmatched' ? 'unmatched' : 'all'
   const [filters, setFilters] = useState<Filters>({ from: '', to: '', channel: '', plant: query.plant ?? '' })
-  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(PAGE_SIZE)
   const [logging, setLogging] = useState(query.log === '1')
   const [matching, setMatching] = useState<Sale | null>(null)
-  const [removing, setRemoving] = useState<Sale | null>(null)
+  const [viewing, setViewing] = useState<Sale | null>(null)
   const rows = useRowEffects()
   const toast = useToast()
   const { refreshCounts } = useShop()
 
-  const closeLogging = () => {
-    setLogging(false)
-    // The Home button opens this dialog through the address; tidy it once the dialog closes.
-    if (query.log) navigate('/sales')
-  }
-
   const plants = useResource('plants:all', () => api.plants.list(true))
-  const customers = useResource('customers', api.customers.list)
-  const sales = useResource(`sales:${view}:${JSON.stringify(filters)}:${offset}`, () =>
-    view === 'unmatched'
-      ? api.sales.list({ unmatched: true, limit: 500 })
-      : api.sales.list({
-          from: filters.from || undefined,
-          to: filters.to || undefined,
-          channel: filters.channel || undefined,
-          plant_id: filters.plant ? Number(filters.plant) : undefined,
-          limit: PAGE_SIZE,
-          offset,
-        }),
+  const waiting = useResource('sales:waiting', () => api.sales.list({ unmatched: true, limit: 200 }))
+  const sales = useResource(`sales:${JSON.stringify(filters)}:${limit}`, () =>
+    api.sales.list({
+      from: filters.from || undefined,
+      to: filters.to || undefined,
+      channel: filters.channel || undefined,
+      plant_id: filters.plant ? Number(filters.plant) : undefined,
+      limit,
+    }),
   )
 
   const change = (patch: Partial<Filters>) => {
     setFilters((current) => ({ ...current, ...patch }))
-    setOffset(0)
+    setLimit(PAGE_SIZE)
+  }
+  const reload = () => {
+    refreshCounts()
+    sales.reload()
+    waiting.reload()
+    plants.reload()
+  }
+  const closeLogging = () => {
+    setLogging(false)
+    // Other screens open this sheet through the address; tidy it once the sheet closes.
+    if (query.log) navigate('/sales')
   }
   const filtered = Object.values(filters).some((value) => value !== '')
-  const activePlants = (plants.data ?? []).filter((plant) => plant.active)
+  const allPlants = plants.data ?? []
+  const activePlants = allPlants.filter((plant) => plant.active)
 
   return (
     <>
       <PageHeader
         title="Sales"
-        lead="Every sale, from Etsy and in person. Etsy sales come in through Import; add in-person sales here."
-        actions={
+        action={
           <button type="button" className="button primary" onClick={() => setLogging(true)} disabled={!plants.data}>
             Log a sale
           </button>
         }
       />
-      <Tabs
-        label="Sales views"
-        to="/sales"
-        param="view"
-        current={view}
-        tabs={[
-          { id: 'all', label: 'All sales' },
-          { id: 'unmatched', label: 'Waiting to be matched', count: sales.data?.unmatched_total },
-        ]}
-      />
-
-      {view === 'all' && (
-        <div className="filters">
-          <div className="filter">
-            <label htmlFor="sales-from">From</label>
-            <input
-              id="sales-from"
-              type="date"
-              value={filters.from}
-              max={filters.to || undefined}
-              onChange={(event) => change({ from: event.target.value })}
-            />
-          </div>
-          <div className="filter">
-            <label htmlFor="sales-to">To</label>
-            <input
-              id="sales-to"
-              type="date"
-              value={filters.to}
-              min={filters.from || undefined}
-              onChange={(event) => change({ to: event.target.value })}
-            />
-          </div>
-          <div className="filter">
-            <label htmlFor="sales-channel">Sold through</label>
-            <select
-              id="sales-channel"
-              value={filters.channel}
-              onChange={(event) => change({ channel: event.target.value as Filters['channel'] })}
-            >
-              <option value="">Etsy and in person</option>
-              <option value="etsy">Etsy</option>
-              <option value="side">In person</option>
-            </select>
-          </div>
-          <div className="filter">
-            <label htmlFor="sales-plant">Plant</label>
-            <select id="sales-plant" value={filters.plant} onChange={(event) => change({ plant: event.target.value })}>
-              <option value="">Any plant</option>
-              {(plants.data ?? []).map((plant) => (
-                <option key={plant.id} value={plant.id}>
-                  {plant.name}
-                </option>
+      <div className="cards">
+        {waiting.data && waiting.data.items.length > 0 && (
+          <Card title={`Waiting to be matched (${waiting.data.items.length})`} className="span-all needs-card">
+            <p className="card-note">Tap one and say which plant it is. It is remembered next time.</p>
+            <Rows>
+              {waiting.data.items.map((sale) => (
+                <Row
+                  key={sale.id}
+                  className={rows.rowClass(sale.id)}
+                  title={sale.listing_title ?? 'No title'}
+                  sub={`${formatDayMonth(sale.sold_at)} · ${sale.quantity} sold`}
+                  end={
+                    <span className="mono">
+                      <Money cents={sale.total_cents} />
+                    </span>
+                  }
+                  onClick={() => setMatching(sale)}
+                  label={`Match ${sale.listing_title ?? 'this sale'}`}
+                />
               ))}
-            </select>
-          </div>
-          {filtered && (
-            <button
-              type="button"
-              className="link-button"
-              style={{ height: 'var(--control)' }}
-              onClick={() => change({ from: '', to: '', channel: '', plant: '' })}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-      )}
+            </Rows>
+          </Card>
+        )}
 
-      <ResourceView resource={sales} skeleton={<SkeletonTable columns={view === 'all' ? 7 : 6} rows={12} />}>
-        {(page) => {
-          if (view === 'unmatched') {
-            if (page.items.length === 0) {
+        <Card className="span-all">
+          <Collapsible summary={filtered ? 'Filter (on)' : 'Filter'}>
+            <div className="sales-filters">
+              <Segmented
+                label="Sold through"
+                value={filters.channel}
+                onChange={(channel) => change({ channel })}
+                options={[
+                  ['', 'All'],
+                  ['etsy', 'Etsy'],
+                  ['side', 'In person'],
+                ]}
+              />
+              <div className="filter">
+                <label htmlFor="sales-plant">Plant</label>
+                <select
+                  id="sales-plant"
+                  value={filters.plant}
+                  onChange={(event) => change({ plant: event.target.value })}
+                >
+                  <option value="">Any plant</option>
+                  {allPlants.map((plant) => (
+                    <option key={plant.id} value={plant.id}>
+                      {plant.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="filter">
+                <label htmlFor="sales-from">From</label>
+                <input
+                  id="sales-from"
+                  type="date"
+                  value={filters.from}
+                  max={filters.to || undefined}
+                  onChange={(event) => change({ from: event.target.value })}
+                />
+              </div>
+              <div className="filter">
+                <label htmlFor="sales-to">To</label>
+                <input
+                  id="sales-to"
+                  type="date"
+                  value={filters.to}
+                  min={filters.from || undefined}
+                  onChange={(event) => change({ to: event.target.value })}
+                />
+              </div>
+              {filtered && (
+                <button
+                  type="button"
+                  className="button small"
+                  onClick={() => change({ from: '', to: '', channel: '', plant: '' })}
+                >
+                  Clear the filter
+                </button>
+              )}
+            </div>
+          </Collapsible>
+          <ResourceView resource={sales} skeleton={<SkeletonRows rows={8} />}>
+            {(page) => {
+              if (page.total === 0) {
+                return filtered ? (
+                  <EmptyState title="No sales match">Widen the dates or clear the filter.</EmptyState>
+                ) : (
+                  <EmptyState
+                    title="No sales yet"
+                    action={
+                      <Link to="/import" className="button">
+                        Import past sales
+                      </Link>
+                    }
+                  >
+                    Log one with the button above, or import your Etsy orders.
+                  </EmptyState>
+                )
+              }
               return (
-                <EmptyState title="Nothing is waiting to be matched">
-                  When an imported Etsy sale is for a listing the app has not seen before, it waits here until you say
-                  which plant it is.
-                </EmptyState>
+                <>
+                  <Rows>
+                    {page.items.map((sale) => (
+                      <Row
+                        key={sale.id}
+                        className={rows.rowClass(sale.id)}
+                        title={sale.plant_name ?? sale.listing_title ?? 'Waiting to be matched'}
+                        sub={`${formatDayMonth(sale.sold_at)} · ${channelLabel(sale.channel)} · ${soldText(allPlants, sale)}`}
+                        end={
+                          <span className="mono">
+                            <Money cents={sale.total_cents} />
+                          </span>
+                        }
+                        onClick={() => setViewing(sale)}
+                      />
+                    ))}
+                  </Rows>
+                  <div className="list-foot inline wrap">
+                    <span className="muted">
+                      Showing {page.items.length} of {page.total}
+                    </span>
+                    {page.items.length < page.total && (
+                      <button type="button" className="button small" onClick={() => setLimit(limit + PAGE_SIZE)}>
+                        Show more
+                      </button>
+                    )}
+                  </div>
+                </>
               )
-            }
-            return (
-              <>
-                <p className="muted" style={{ maxWidth: '72ch', marginBottom: 12 }}>
-                  These Etsy sales are recorded, but they have not come out of stock because the app does not know which
-                  plant each listing is. Match a listing once and it is remembered.
-                </p>
-                <UnmatchedTable sales={page.items} rowClass={rows.rowClass} onMatch={setMatching} />
-              </>
-            )
-          }
-          if (page.total === 0) {
-            return filtered ? (
-              <EmptyState title="No sales match these filters">Widen the dates or clear the filters.</EmptyState>
-            ) : (
-              <EmptyState
-                title="No sales yet"
-                action={
-                  <>
-                    <button type="button" className="button" onClick={() => setLogging(true)}>
-                      Log a sale
-                    </button>
-                    <Link to="/import" className="button">
-                      Import past sales
-                    </Link>
-                  </>
-                }
-              >
-                Log an in-person sale, or import your Etsy order file and past records.
-              </EmptyState>
-            )
-          }
-          return (
-            <>
-              <SalesTable page={page} plants={plants.data ?? []} rowClass={rows.rowClass} onRemove={setRemoving} />
-              <Pagination offset={offset} pageSize={PAGE_SIZE} total={page.total} noun="sales" onChange={setOffset} />
-            </>
-          )
-        }}
-      </ResourceView>
+            }}
+          </ResourceView>
+        </Card>
+      </div>
 
       {logging && (
-        <LogSaleDialog
+        <LogSaleSheet
           plants={activePlants}
-          customers={customers.data ?? []}
           onClose={closeLogging}
-          onSaved={(sale) => {
+          onSaved={(sale, plant) => {
             closeLogging()
-            toast.done(
-              `Sale logged: ${formatSold(sale.quantity, sale.units_per_bundle, unitNameOf(plants.data ?? [], sale))} of ${sale.plant_name}`,
-            )
+            toast.done(`Sale saved: ${sale.quantity} ${pluralize('bundle', sale.quantity)} of ${plant.name}`)
             rows.flash(sale.id)
-            refreshCounts()
-            setOffset(0)
-            sales.reload()
-            plants.reload()
+            reload()
           }}
         />
       )}
@@ -349,40 +314,28 @@ export function Sales() {
             const matched = matching.id
             setMatching(null)
             const others =
-              result.also_matched === 0
-                ? ''
-                : result.also_matched === 1
-                  ? ' 1 other waiting sale of the same listing was matched too.'
-                  : ` ${result.also_matched} other waiting sales of the same listing were matched too.`
+              result.also_matched === 0 ? '' : ` ${result.also_matched} more of the same listing matched too.`
             toast.done(
-              `Matched to ${plant.name}: ${formatUnits(result.sale.units, plant.unit_name)} came out of stock.${others}`,
+              `Matched to ${plant.name}: ${formatUnits(result.sale.units, plant.unit_name)} out of stock.${others}`,
             )
-            refreshCounts()
             await rows.leave(matched)
-            sales.reload()
-            plants.reload()
+            reload()
           }}
         />
       )}
-      {removing && (
-        <ConfirmDialog
-          title="Remove this sale?"
-          confirmLabel="Remove sale"
-          onClose={() => setRemoving(null)}
-          onConfirm={async () => {
-            await api.sales.remove(removing.id)
-            setRemoving(null)
+      {viewing && (
+        <SaleDetail
+          sale={viewing}
+          plants={allPlants}
+          onClose={() => setViewing(null)}
+          onRemoved={async () => {
+            const removed = viewing.id
+            setViewing(null)
             toast.done('Sale removed')
-            refreshCounts()
-            await rows.leave(removing.id)
-            sales.reload()
-            plants.reload()
+            await rows.leave(removed)
+            reload()
           }}
-        >
-          {removing.stock_applied && removing.plant_name
-            ? `This removes the sale and puts ${formatUnits(removing.units, unitNameOf(plants.data ?? [], removing))} of ${removing.plant_name} back in stock.`
-            : 'This removes the sale. Stock is not affected because it was never matched to a plant.'}
-        </ConfirmDialog>
+        />
       )}
     </>
   )

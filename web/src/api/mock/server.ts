@@ -1,5 +1,6 @@
 import { dateOfTimestamp } from '../../lib/dates'
 import type {
+  Access,
   AdjustStockBody,
   CatalogPlant,
   HarvestBody,
@@ -120,7 +121,48 @@ function findProposal(db: Db, proposalId: number) {
 }
 
 function routes(db: Db, assistantDelayMs: number): Route[] {
+  const access = (): Access => ({
+    phone_mode: db.access.phoneMode,
+    this_computer: db.access.thisComputer,
+    paired: db.access.paired,
+    phone_url: db.access.phoneMode ? 'http://192.168.1.20:8420' : null,
+    pin: db.access.thisComputer && db.access.phoneMode ? db.access.pin : null,
+    paired_devices: db.access.pairedDevices,
+  })
+
   return [
+    ['GET', /^\/access$/, access],
+    [
+      'POST',
+      /^\/access\/pair$/,
+      (request) => {
+        const now = db.clock().getTime()
+        if (db.access.lockedUntil > now) {
+          throw new ApiError('Too many wrong PINs. Wait five minutes, then try again.', 429)
+        }
+        if (body<{ pin: string }>(request).pin !== db.access.pin) {
+          db.access.wrongPins += 1
+          if (db.access.wrongPins >= 5) {
+            db.access.wrongPins = 0
+            db.access.lockedUntil = now + 5 * 60_000
+          }
+          throw invalid('That PIN is not right.')
+        }
+        db.access.wrongPins = 0
+        if (!db.access.paired) db.access.pairedDevices += 1
+        db.access.paired = true
+        return access()
+      },
+    ],
+    [
+      'POST',
+      /^\/access\/forget$/,
+      () => {
+        if (!db.access.thisComputer) throw new ApiError('Only the computer running the app can do this.', 403)
+        db.access.pairedDevices = 0
+        return access()
+      },
+    ],
     [
       'GET',
       /^\/plants$/,
@@ -713,6 +755,12 @@ export function createMockServer(db: Db, options: { assistantDelayMs?: number } 
   return {
     async handle(method, url, requestBody) {
       const [path = '', search = ''] = url.replace(/^\/api/, '').split('?')
+      if (!db.access.paired && !path.startsWith('/access')) {
+        throw new ApiError('This device is not paired yet', 401, true)
+      }
+      if (!db.access.thisComputer && path === '/etsy/connect') {
+        throw new ApiError('Connect Etsy on the computer running the app.', 403)
+      }
       for (const [routeMethod, pattern, handler] of table) {
         if (routeMethod !== method) continue
         const match = pattern.exec(path)

@@ -1,5 +1,6 @@
 .reveal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
   transition: grid-template-rows var(--slow) var(--ease);
 }
@@ -28,8 +29,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: -6px -8px;
-  padding: 6px 8px;
+  min-height: 44px;
+  margin: -8px -8px;
+  padding: 8px 8px;
+  text-align: left;
   border: 0;
   border-radius: var(--radius-small);
   background: none;
@@ -53,7 +56,7 @@
 }
 
 .explain {
-  font-size: 14px;
+  font-size: 14.5px;
 }
 
 .explain .collapsible-toggle {

@@ -1,192 +1,164 @@
 import { useState } from 'react'
 import { api } from '../api'
+import { Card, Row, Rows } from '../components/Card'
+import { Collapsible } from '../components/Collapsible'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Facts } from '../components/Facts'
-import { Link } from '../components/Link'
 import { Money } from '../components/Money'
-import { PageHeader, Section } from '../components/PageHeader'
+import { PageHeader } from '../components/PageHeader'
 import { PlantStatusWord } from '../components/PlantStatusWord'
-import { ResourceView, SkeletonLines, SkeletonTable } from '../components/States'
-import { StatusWord } from '../components/StatusWord'
+import { ResourceView, SkeletonLines, SkeletonRows } from '../components/States'
 import { StockAmount } from '../components/Ticked'
 import { AdjustStockDialog } from '../dialogs/AdjustStockDialog'
+import { CountStockSheet } from '../dialogs/CountStockSheet'
 import { ListingDialog } from '../dialogs/ListingDialog'
+import { LogSaleSheet } from '../dialogs/LogSaleSheet'
 import { PlantFormDialog } from '../dialogs/PlantFormDialog'
 import { useResource } from '../hooks/useResource'
-import { useRowEffects } from '../hooks/useRowEffects'
+import { useShop } from '../hooks/useShop'
 import { useToast } from '../hooks/useToast'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { categoryLabel, movementLabel } from '../lib/labels'
-import { formatBundles, formatBundleSize, formatNumber, formatStock, formatUnits, pluralize } from '../lib/units'
+import { formatBundles, formatBundleSize, formatNumber, formatUnits, pluralize } from '../lib/units'
 import type { Batch, Listing, PlantDetail as PlantDetailData } from '../types'
 import './PlantDetail.css'
 
 type Open =
-  | { kind: 'edit' }
-  | { kind: 'adjust' }
+  | { kind: 'edit' | 'count' | 'sale' | 'adjust' }
   | { kind: 'listing'; listing?: Listing }
   | { kind: 'remove-listing'; listing: Listing }
   | null
 
 function batchOutcome(batch: Batch, unitName: string): string {
   if (batch.status === 'harvested') return `Harvested ${formatUnits(batch.harvested_units ?? 0, unitName)}`
-  if (batch.status === 'failed') return 'Failed'
-  return batch.expected_ready_on ? `Growing, expected ${formatDate(batch.expected_ready_on)}` : 'Growing'
+  if (batch.status === 'failed') return 'Did not work'
+  if (batch.is_overdue) return 'Overdue'
+  return batch.expected_ready_on ? `Growing, due ${formatDate(batch.expected_ready_on)}` : 'Growing'
 }
 
-/** Stands for the newest line of stock history, whose own id is not known until the reload. */
-const NEWEST_CHANGE = -1
-
-type RowClass = (id: number) => string | undefined
-
-function Listings({
-  plant,
-  rowClass,
-  onOpen,
-}: {
-  plant: PlantDetailData
-  rowClass: RowClass
-  onOpen: (open: Open) => void
-}) {
+function Details({ plant, onOpen }: { plant: PlantDetailData; onOpen: (open: Open) => void }) {
+  const sold = plant.sales_90d
   return (
-    <Section
-      title="Etsy listings"
-      aside={
-        <button type="button" className="link-button" onClick={() => onOpen({ kind: 'listing' })}>
-          Add a listing
-        </button>
-      }
-    >
-      {plant.listings.length === 0 ? (
-        <p className="section-note">
-          No Etsy listing is linked to this plant yet. Add one so imported Etsy sales come out of its stock
-          automatically.
+    <div className="cards">
+      <Card className="plant-stock span-all">
+        <p className="plant-stock-label">In stock</p>
+        <p className="plant-stock-figure">
+          <StockAmount plant={plant} />
         </p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Title on Etsy</th>
-              <th scope="col">One sale contains</th>
-              <th scope="col">Listing number</th>
-              <th scope="col">SKU</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {plant.listings.map((listing) => (
-              <tr key={listing.id} className={rowClass(listing.id)}>
-                <th scope="row" className="wrap-cell">
-                  {listing.title}
-                </th>
-                <td className="nowrap">{formatUnits(listing.units_per_sale, plant.unit_name)}</td>
-                <td className="mono">{listing.external_listing_id ?? <span className="sub">None</span>}</td>
-                <td className="mono">{listing.sku ?? <span className="sub">None</span>}</td>
-                <td className="actions">
-                  <button type="button" className="link-button" onClick={() => onOpen({ kind: 'listing', listing })}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="link-button quiet"
-                    onClick={() => onOpen({ kind: 'remove-listing', listing })}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  )
-}
+        <PlantStatusWord plant={plant} />
+        <div className="plant-actions">
+          <button type="button" className="button primary" onClick={() => onOpen({ kind: 'count' })}>
+            Fix count
+          </button>
+          <button type="button" className="button" onClick={() => onOpen({ kind: 'sale' })} disabled={!plant.active}>
+            Log a sale
+          </button>
+        </div>
+      </Card>
 
-function Batches({ plant }: { plant: PlantDetailData }) {
-  return (
-    <Section title="Propagation batches" aside={<Link to="/propagation">All batches</Link>}>
-      {plant.batches.length === 0 ? (
-        <p className="section-note">No batches for this plant. Start one from the Propagation screen.</p>
-      ) : (
-        <table className="table plant-batches">
-          <thead>
-            <tr>
-              <th scope="col">Started</th>
-              <th scope="col">What happened</th>
-              <th scope="col" className="num">
-                Expected
-              </th>
-              <th scope="col">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plant.batches.map((batch) => (
-              <tr key={batch.id}>
-                <td className="nowrap">{formatDate(batch.started_on)}</td>
-                <td>
-                  {batch.is_overdue ? (
-                    <StatusWord tone="problem">Overdue</StatusWord>
-                  ) : (
-                    batchOutcome(batch, plant.unit_name)
-                  )}
-                </td>
-                <td className="num">{formatNumber(batch.expected_units)}</td>
-                <td className="sub">{batch.note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  )
-}
+      <Card title="About">
+        <Rows>
+          <Row
+            title="Price per bundle"
+            end={
+              <span className="mono">
+                <Money cents={plant.price_cents} />
+              </span>
+            }
+          />
+          <Row title="Bundle size" end={formatBundleSize(plant.bundle_size, plant.unit_name)} />
+          <Row
+            title="Running low at"
+            end={
+              plant.bundle_size > 1
+                ? formatBundles(plant.low_stock_bundles)
+                : formatUnits(plant.low_stock_bundles, plant.unit_name)
+            }
+          />
+          <Row
+            title="Sold in 90 days"
+            end={
+              sold.orders === 0 ? (
+                'Nothing'
+              ) : (
+                <>
+                  {formatBundles(sold.bundles)} · <Money cents={sold.revenue_cents} />
+                </>
+              )
+            }
+            to={sold.orders === 0 ? undefined : '/sales'}
+            query={{ plant: plant.id }}
+          />
+        </Rows>
+      </Card>
 
-function History({ plant, rowClass }: { plant: PlantDetailData; rowClass: RowClass }) {
-  return (
-    <Section title="Stock history">
-      {plant.movements.length === 0 ? (
-        <p className="section-note">Nothing has changed this plant's stock yet.</p>
-      ) : (
-        <table className="table plant-history">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col" className="num">
-                Change
-              </th>
-              <th scope="col">Why</th>
-              <th scope="col">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plant.movements.map((movement, index) => (
-              <tr key={movement.id} className={index === 0 ? rowClass(NEWEST_CHANGE) : undefined}>
-                <td className="nowrap">{formatDateTime(movement.created_at)}</td>
-                <td className="num">
-                  {movement.delta_units > 0 ? '+' : '\u2212'}
-                  {formatNumber(Math.abs(movement.delta_units))}
-                </td>
-                <td>{movementLabel(movement.reason)}</td>
-                <td className="sub">{movement.note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {plant.movements.length === 100 && <p className="table-foot">Showing the latest 100 changes.</p>}
-    </Section>
-  )
-}
-
-function DetailSkeleton() {
-  return (
-    <div className="stack">
-      <SkeletonLines lines={3} />
-      <SkeletonTable columns={5} rows={2} />
-      <SkeletonTable columns={4} rows={8} />
+      <Card title="More">
+        <div className="plant-sections">
+          <Collapsible summary={`Stock history (${plant.movements.length})`}>
+            {plant.movements.length === 0 ? (
+              <p className="card-note">Nothing has changed this plant's stock yet.</p>
+            ) : (
+              <Rows>
+                {plant.movements.map((movement) => (
+                  <Row
+                    key={movement.id}
+                    title={movementLabel(movement.reason)}
+                    sub={[formatDateTime(movement.created_at), movement.note].filter(Boolean).join(' · ')}
+                    end={
+                      <span className="mono">
+                        {movement.delta_units > 0 ? '+' : '\u2212'}
+                        {formatNumber(Math.abs(movement.delta_units))}
+                      </span>
+                    }
+                  />
+                ))}
+              </Rows>
+            )}
+          </Collapsible>
+          <Collapsible summary={`Etsy listings (${plant.listings.length})`}>
+            <Rows>
+              {plant.listings.map((listing) => (
+                <Row
+                  key={listing.id}
+                  title={listing.title}
+                  sub={`One sale takes ${formatUnits(listing.units_per_sale, plant.unit_name)}`}
+                  onClick={() => onOpen({ kind: 'listing', listing })}
+                />
+              ))}
+            </Rows>
+            <button type="button" className="button small plant-add" onClick={() => onOpen({ kind: 'listing' })}>
+              Add a listing
+            </button>
+          </Collapsible>
+          <Collapsible summary={`Batches (${plant.batches.length})`}>
+            {plant.batches.length === 0 ? (
+              <p className="card-note">No batches for this plant yet.</p>
+            ) : (
+              <Rows>
+                {plant.batches.map((batch) => (
+                  <Row
+                    key={batch.id}
+                    title={batchOutcome(batch, plant.unit_name)}
+                    sub={`Started ${formatDate(batch.started_on)} · expected ${formatNumber(batch.expected_units)}`}
+                  />
+                ))}
+              </Rows>
+            )}
+          </Collapsible>
+          {plant.notes && (
+            <Collapsible summary="Notes">
+              <p className="plant-notes">{plant.notes}</p>
+            </Collapsible>
+          )}
+        </div>
+        <div className="plant-quiet">
+          <button type="button" className="button small" onClick={() => onOpen({ kind: 'edit' })}>
+            Edit details
+          </button>
+          <button type="button" className="button small" onClick={() => onOpen({ kind: 'adjust' })}>
+            Add or remove stock
+          </button>
+        </div>
+      </Card>
     </div>
   )
 }
@@ -194,112 +166,76 @@ function DetailSkeleton() {
 export function PlantDetail({ id }: { id: number }) {
   const detail = useResource(`plant:${id}`, () => api.plants.get(id))
   const [open, setOpen] = useState<Open>(null)
+  const toast = useToast()
+  const { refreshCounts } = useShop()
   const plant = detail.data
   const close = () => setOpen(null)
-  const rows = useRowEffects()
-  const toast = useToast()
   const saved = (text: string) => {
     close()
     toast.done(text)
+    refreshCounts()
     detail.reload()
   }
 
   return (
     <>
       <PageHeader
-        back={{ to: '/plants', label: 'Plants' }}
         title={plant?.name ?? 'Plant'}
         lead={plant ? [plant.scientific_name, categoryLabel(plant.category)].filter(Boolean).join(' · ') : undefined}
-        actions={
-          plant && (
-            <>
-              <button type="button" className="button" onClick={() => setOpen({ kind: 'edit' })}>
-                Edit details
-              </button>
-              <button type="button" className="button primary" onClick={() => setOpen({ kind: 'adjust' })}>
-                Adjust stock
-              </button>
-            </>
-          )
-        }
       />
-      <ResourceView resource={detail} skeleton={<DetailSkeleton />}>
-        {(data) => (
-          <div className="stack">
-            <div>
-              <Facts
-                items={[
-                  { label: 'In stock', value: <StockAmount plant={data} /> },
-                  { label: 'Status', value: <PlantStatusWord plant={data} /> },
-                  { label: 'Bundle size', value: formatBundleSize(data.bundle_size, data.unit_name) },
-                  {
-                    label: 'Price per bundle',
-                    value: (
-                      <span className="mono">
-                        <Money cents={data.price_cents} />
-                      </span>
-                    ),
-                  },
-                  {
-                    label: 'Cost per bundle',
-                    value: (
-                      <span className="mono">
-                        <Money cents={data.cost_cents} />
-                      </span>
-                    ),
-                  },
-                  {
-                    label: 'Running low at',
-                    value:
-                      data.bundle_size > 1
-                        ? formatBundles(data.low_stock_bundles)
-                        : formatUnits(data.low_stock_bundles, data.unit_name),
-                  },
-                ]}
-              />
-              <p className="plant-sales">
-                {data.sales_90d.orders === 0 ? (
-                  'Nothing sold in the last 90 days.'
-                ) : (
-                  <>
-                    In the last 90 days: sold <strong>{formatBundles(data.sales_90d.bundles)}</strong>
-                    {data.bundle_size > 1 && ` (${formatUnits(data.sales_90d.units, data.unit_name)})`} across{' '}
-                    {formatNumber(data.sales_90d.orders)} {pluralize('order', data.sales_90d.orders)}, for{' '}
-                    <strong>
-                      <Money cents={data.sales_90d.revenue_cents} />
-                    </strong>
-                    .{' '}
-                    <Link to="/sales" query={{ plant: data.id }}>
-                      See these sales
-                    </Link>
-                  </>
-                )}
-              </p>
-              {data.notes && <p className="plant-notes">{data.notes}</p>}
-            </div>
-            <Listings plant={data} rowClass={rows.rowClass} onOpen={setOpen} />
-            <Batches plant={data} />
-            <History plant={data} rowClass={rows.rowClass} />
+      <ResourceView
+        resource={detail}
+        skeleton={
+          <div className="cards">
+            <Card className="span-all">
+              <SkeletonLines lines={3} />
+            </Card>
+            <Card>
+              <SkeletonRows rows={4} />
+            </Card>
           </div>
-        )}
+        }
+      >
+        {(data) => <Details plant={data} onOpen={setOpen} />}
       </ResourceView>
+      {plant && open?.kind === 'count' && (
+        <CountStockSheet
+          plants={[plant]}
+          plant={plant}
+          onClose={close}
+          onSaved={(updated, changed) =>
+            saved(changed ? `Now ${formatUnits(updated.stock_units, updated.unit_name)}` : 'The count already matched')
+          }
+        />
+      )}
+      {plant && open?.kind === 'sale' && (
+        <LogSaleSheet
+          plants={[plant]}
+          plant={plant}
+          onClose={close}
+          onSaved={(sale) => saved(`Sale saved: ${sale.quantity} ${pluralize('bundle', sale.quantity)}`)}
+        />
+      )}
       {plant && open?.kind === 'edit' && (
-        <PlantFormDialog plant={plant} onClose={close} onSaved={() => saved('Plant details saved')} />
+        <PlantFormDialog plant={plant} onClose={close} onSaved={() => saved('Plant saved')} />
       )}
       {plant && open?.kind === 'adjust' && (
         <AdjustStockDialog
           plant={plant}
           onClose={close}
-          onSaved={(updated) => {
-            rows.flash(NEWEST_CHANGE)
-            saved(
-              `Stock updated: ${formatStock(updated.stock_units, updated.bundle_size, updated.unit_name).toLowerCase()}`,
-            )
-          }}
+          onSaved={(updated) => saved(`Now ${formatUnits(updated.stock_units, updated.unit_name)}`)}
         />
       )}
       {plant && open?.kind === 'listing' && (
-        <ListingDialog plant={plant} listing={open.listing} onClose={close} onSaved={() => saved('Listing saved')} />
+        <ListingDialog
+          plant={plant}
+          listing={open.listing}
+          onClose={close}
+          onSaved={() => saved('Listing saved')}
+          onRemove={
+            open.listing ? () => setOpen({ kind: 'remove-listing', listing: open.listing as Listing }) : undefined
+          }
+        />
       )}
       {open?.kind === 'remove-listing' && (
         <ConfirmDialog
@@ -308,14 +244,11 @@ export function PlantDetail({ id }: { id: number }) {
           onClose={close}
           onConfirm={async () => {
             await api.listings.remove(open.listing.id)
-            close()
-            toast.done('Listing removed')
-            await rows.leave(open.listing.id)
-            detail.reload()
+            saved('Listing removed')
           }}
         >
-          Future Etsy sales of "{open.listing.title}" will wait to be matched by hand. Sales already recorded are not
-          changed.
+          Future Etsy sales of "{open.listing.title}" will wait to be matched by hand. Sales already recorded stay as
+          they are.
         </ConfirmDialog>
       )}
     </>

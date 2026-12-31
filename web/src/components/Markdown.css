@@ -3,7 +3,8 @@
   flex-direction: column;
   gap: 10px;
   max-width: 72ch;
-  line-height: 23px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
 
 .markdown ul,
@@ -17,12 +18,12 @@
 .markdown code,
 .markdown pre {
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .markdown code {
   padding: 1px 4px;
-  border-radius: var(--radius-small);
+  border-radius: 4px;
   background: var(--sunken);
 }
 
@@ -32,10 +33,84 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-small);
   background: var(--sunken);
-  overflow-x: auto;
+  white-space: pre-wrap;
 }
 
-.markdown .table {
-  width: auto;
-  min-width: 60%;
+/* A table the assistant wrote. On a phone each row is stacked as labelled lines, so it
+   never needs to scroll sideways; from tablet width it is laid out as a table. */
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.markdown thead {
+  display: none;
+}
+
+.markdown tr {
+  display: block;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.markdown td {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 1px 0;
+}
+
+.markdown td::before {
+  content: attr(data-label);
+  flex: none;
+  color: var(--text-muted);
+}
+
+.markdown td:first-child {
+  font-weight: 600;
+}
+
+.markdown td:first-child::before {
+  content: none;
+}
+
+.markdown td.num {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+@media (min-width: 720px) {
+  .markdown thead {
+    display: table-header-group;
+  }
+
+  .markdown tr {
+    display: table-row;
+  }
+
+  .markdown td,
+  .markdown th {
+    display: table-cell;
+    padding: 8px 12px 8px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .markdown th {
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .markdown td::before {
+    content: none;
+  }
+
+  .markdown td:first-child {
+    font-weight: 400;
+  }
+
+  .markdown .num {
+    text-align: right;
+  }
 }

@@ -145,3 +145,19 @@ export function PotDrawing() {
     </svg>
   )
 }
+
+NAV_ICONS['/growing'] = NAV_ICONS['/propagation']
+NAV_ICONS['/more'] = (
+  <Icon>
+    <circle cx="4.5" cy="10" r="1.2" />
+    <circle cx="10" cy="10" r="1.2" />
+    <circle cx="15.5" cy="10" r="1.2" />
+  </Icon>
+)
+NAV_ICONS['count'] = (
+  <Icon>
+    <path d="M5.5 4.5h9v12h-9Z" />
+    <path d="M8 3.5h4v2H8Z" />
+    <path d="m7.5 11 1.8 1.8 3.2-3.6" />
+  </Icon>
+)

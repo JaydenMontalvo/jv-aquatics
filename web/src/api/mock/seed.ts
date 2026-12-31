@@ -10,6 +10,9 @@ import type { Rng } from './rng'
 
 export type Scenario = 'default' | 'empty'
 
+/** The PIN the fixture server accepts when it is started unpaired. */
+export const FIXTURE_PIN = '246810'
+
 const SEED = 20260412
 const HISTORY_DAYS = 150
 
@@ -154,6 +157,15 @@ function emptyDb(today: string, clock: () => Date): Db {
       token_expires_at: null,
     },
     assistant: { available: true, reason: null },
+    access: {
+      phoneMode: true,
+      thisComputer: true,
+      paired: true,
+      pin: FIXTURE_PIN,
+      wrongPins: 0,
+      lockedUntil: 0,
+      pairedDevices: 1,
+    },
   }
 }
 

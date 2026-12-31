@@ -1,5 +1,15 @@
-.settings {
-  max-width: 720px;
+.settings-command {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--sunken);
+  overflow-wrap: anywhere;
+}
+
+.settings-pin {
+  font-size: 34px !important;
+  font-weight: 500;
+  line-height: 44px;
+  letter-spacing: 0.18em;
 }
 
 .settings-form {
@@ -22,19 +32,23 @@
 
 .settings-theme {
   display: flex;
-  gap: 24px;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
-  padding: 14px 0 0;
+  padding: 4px 0 0;
   border: 0;
 }
 
 .settings-theme label {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
+  min-height: 48px;
 }
 
 .settings-theme input {
+  width: 22px;
+  height: 22px;
   margin: 0;
   accent-color: var(--accent);
 }

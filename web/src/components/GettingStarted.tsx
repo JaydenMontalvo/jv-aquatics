@@ -18,7 +18,7 @@ export function GettingStarted({ steps, onDismiss }: Props) {
     return (
       <p className="getting-started-done">
         <CheckIcon />
-        <span>You are all set up. Everything on the getting started list is done.</span>
+        <span>You are all set up.</span>
         <button type="button" className="link-button" onClick={onDismiss}>
           Hide this
         </button>
@@ -32,11 +32,11 @@ export function GettingStarted({ steps, onDismiss }: Props) {
         <div>
           <h2 id="getting-started-title">Getting started</h2>
           <p>
-            {doneCount} of {steps.length} done. Do these in order and the app has what it needs to help.
+            {doneCount} of {steps.length} done
           </p>
         </div>
         <button type="button" className="link-button quiet" onClick={onDismiss}>
-          Hide this list
+          Hide
         </button>
       </div>
       <ol>

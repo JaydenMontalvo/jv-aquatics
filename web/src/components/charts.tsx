@@ -5,9 +5,8 @@ import { formatBundles } from '../lib/units'
 import type { Overview, Trend } from '../types'
 import './charts.css'
 
-const WIDTH = 720
-const HEIGHT = 200
-const LEFT = 52
+const HEIGHT = 170
+const LEFT = 46
 const BOTTOM = 24
 const TOP = 10
 
@@ -20,15 +19,19 @@ export function niceCeiling(value: number): number {
   return step * magnitude
 }
 
-/** Revenue per week as bars. Each bar carries its figures as a tooltip. */
+/**
+ * Takings per week as bars. It is drawn at a phone's width so the labels stay readable
+ * there, and simply scales up on a wider screen. Each bar carries its figures as a tooltip.
+ */
 export function WeeklyRevenueChart({ weeks }: { weeks: Overview['by_week'] }) {
   const currency = useCurrency()
+  const WIDTH = 360
   const top = niceCeiling(Math.max(...weeks.map((week) => week.revenue_cents), 100) / 100) * 100
   const plotWidth = WIDTH - LEFT
   const plotHeight = HEIGHT - TOP - BOTTOM
   const step = plotWidth / Math.max(weeks.length, 1)
-  const barWidth = Math.max(2, Math.min(34, step * 0.64))
-  const labelEvery = Math.ceil(weeks.length / 7)
+  const barWidth = Math.max(2, Math.min(22, step * 0.64))
+  const labelEvery = Math.ceil(weeks.length / 4)
   const total = weeks.reduce((sum, week) => sum + week.revenue_cents, 0)
 
   return (
@@ -36,7 +39,7 @@ export function WeeklyRevenueChart({ weeks }: { weeks: Overview['by_week'] }) {
       className="chart"
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
-      aria-label={`Revenue by week over ${weeks.length} weeks, ${formatMoney(total, currency)} in total.`}
+      aria-label={`Takings by week over ${weeks.length} weeks, ${formatMoney(total, currency)} in total.`}
     >
       {[0, 0.5, 1].map((fraction) => {
         const y = TOP + plotHeight * (1 - fraction)

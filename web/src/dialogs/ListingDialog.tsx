@@ -7,9 +7,9 @@ import { sentenceCase } from '../lib/labels'
 import { pluralize } from '../lib/units'
 import type { Listing, Plant } from '../types'
 
-type Props = { plant: Plant; listing?: Listing; onSaved: () => void; onClose: () => void }
+type Props = { plant: Plant; listing?: Listing; onSaved: () => void; onClose: () => void; onRemove?: () => void }
 
-export function ListingDialog({ plant, listing, onSaved, onClose }: Props) {
+export function ListingDialog({ plant, listing, onSaved, onClose, onRemove }: Props) {
   const [title, setTitle] = useState(listing?.title ?? '')
   const [units, setUnits] = useState(String(listing?.units_per_sale ?? plant.bundle_size))
   const [listingNumber, setListingNumber] = useState(listing?.external_listing_id ?? '')
@@ -42,7 +42,6 @@ export function ListingDialog({ plant, listing, onSaved, onClose }: Props) {
       submitLabel={listing ? 'Save listing' : 'Add listing'}
       onSubmit={submit}
       onClose={onClose}
-      wide
     >
       <p>A listing tells the app which plant an Etsy sale is for, and how much of it one sale takes out of stock.</p>
       <Field label="Listing title" hint="Exactly as it appears on Etsy." error={errors.title}>
@@ -79,6 +78,11 @@ export function ListingDialog({ plant, listing, onSaved, onClose }: Props) {
           {(control) => <input {...control} value={sku} onChange={(event) => setSku(event.target.value)} />}
         </Field>
       </FieldRow>
+      {onRemove && (
+        <button type="button" className="link-button quiet" onClick={onRemove}>
+          Remove this listing
+        </button>
+      )}
     </FormDialog>
   )
 }

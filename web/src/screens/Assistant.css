@@ -1,58 +1,51 @@
-.assistant {
-  display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
-  gap: 0 32px;
-  height: calc(100vh - 210px);
-  min-height: 420px;
-  border-top: 1px solid var(--line-strong);
+.assistant-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.assistant-tools .button[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-text);
 }
 
 .conversations {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px 16px 16px 0;
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
+  margin-bottom: 12px;
 }
 
 .conversations ul {
-  margin-top: 6px;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 4px 0 0;
   list-style: none;
 }
 
 .conversations li {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
 }
 
-.conversations li a,
-.conversation-suggestions {
+.conversations li a {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  padding: 6px 8px;
-  border-radius: var(--radius);
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--row);
+  padding: 6px 0;
   color: var(--text);
 }
 
-.conversation-suggestions {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-weight: 500;
-}
-
-.conversations li a:hover,
-.conversation-suggestions:hover {
-  background: var(--sunken);
+.conversations li a:hover {
   text-decoration: none;
 }
 
-.conversations [aria-current='page'] {
-  background: var(--accent-wash);
+.conversations li a[aria-current='page'] {
   color: var(--accent-text);
+  font-weight: 600;
 }
 
 .conversation-title {
@@ -63,34 +56,22 @@
 
 .conversation-date {
   color: var(--text-faint);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
-.conversation-remove {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
+.conversations .link-button {
+  flex: none;
   margin: 0;
-  padding: 2px 6px;
-  font-size: 13.5px;
-}
-
-.conversations-empty {
-  padding: 8px;
-  color: var(--text-faint);
-  font-size: 13px;
 }
 
 .chat {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  border-top: 1px solid var(--line-strong);
 }
 
-.chat-scroll {
-  flex: 1;
-  padding: 20px 8px 8px 0;
-  overflow-y: auto;
+.chat-messages {
+  padding: 16px 0 8px;
 }
 
 .chat-lead {
@@ -104,9 +85,6 @@
 }
 
 .message {
-  display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
-  gap: 0 16px;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -117,7 +95,9 @@
 
 .message header {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
 }
 
 .message-who {
@@ -126,12 +106,10 @@
 
 .message time {
   color: var(--text-faint);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13.5px;
 }
 
 .message-user .message-body > p {
-  max-width: 72ch;
   color: var(--text-muted);
 }
 
@@ -159,8 +137,8 @@
 }
 
 .working-dots i {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--accent);
   animation: working-pulse 1.4s ease-in-out infinite;
@@ -186,8 +164,7 @@
 }
 
 .trace {
-  max-width: 72ch;
-  font-size: 14px;
+  font-size: 14.5px;
 }
 
 .trace > .collapsible-toggle {
@@ -212,9 +189,7 @@
 }
 
 .trace-details .collapsible-toggle {
-  margin-top: 0;
   color: var(--text-faint);
-  font-size: 13.5px;
   font-weight: 400;
 }
 
@@ -226,9 +201,11 @@
   border-radius: var(--radius-small);
   background: var(--sunken);
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 12.5px;
   line-height: 18px;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
 }
 
 /* A reply that has just arrived fades and rises in; its suggestion follows a beat later. */
@@ -243,38 +220,40 @@
 .starters ul {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 0;
   list-style: none;
 }
 
 .starters .button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 14px;
   font-weight: 400;
+  text-align: left;
+  white-space: normal;
 }
 
-.composer label {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-
+/* The question box stays in reach at the bottom, above the tab bar. */
 .composer {
-  padding: 14px 0 0;
+  position: sticky;
+  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
+  margin: 0 -16px;
+  padding: 10px 16px 12px;
   border-top: 1px solid var(--line-strong);
+  background: var(--bg);
 }
 
 .composer textarea {
   display: block;
   width: 100%;
-  min-height: 64px;
-  padding: 10px 12px;
+  min-height: 52px;
+  padding: 12px 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
+  font-size: 16px;
   resize: none;
 }
 
@@ -291,30 +270,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding-top: 8px;
 }
 
 .composer-foot p {
   color: var(--text-faint);
   font-size: 13.5px;
+  line-height: 18px;
 }
 
-@media (max-width: 1023px) {
-  .assistant {
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 0 20px;
-    height: calc(100vh - 220px);
+.composer-foot .button {
+  flex: none;
+}
+
+@media (min-width: 900px) {
+  .composer {
+    bottom: 0;
+    margin: 0;
+    padding: 12px 0 16px;
   }
-}
 
-.assistant-side {
-  display: contents;
-}
-
-.conversations li a,
-.conversation-suggestions {
-  transition:
-    background-color var(--quick) var(--ease),
-    color var(--quick) var(--ease);
+  .starters .button {
+    width: auto;
+  }
 }

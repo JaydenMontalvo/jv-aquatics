@@ -1,29 +1,237 @@
+/* On a phone the dialog element is a transparent full-screen layer, and the sheet inside
+   it sits at the bottom. A tap on the layer outside the sheet closes it. */
 .dialog {
-  width: min(500px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
+  border: 0;
+  background: none;
   color: var(--text);
-  box-shadow: var(--shadow);
-  overflow: auto;
+  overflow: hidden;
 }
 
-.dialog.wide {
-  width: min(680px, calc(100vw - 32px));
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 .dialog::backdrop {
   background: var(--backdrop);
 }
 
-.dialog[open] {
-  animation: dialog-in var(--smooth) var(--ease) both;
-}
-
 .dialog[open]::backdrop {
   animation: fade-in var(--smooth) var(--ease) both;
+}
+
+.dialog-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px - var(--keyboard, 0px));
+  margin-bottom: var(--keyboard, 0px);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: sheet-up var(--slow) var(--ease) both;
+}
+
+.dialog.tall .dialog-sheet {
+  height: calc(100dvh - 32px - var(--keyboard, 0px));
+}
+
+/* The grab handle people expect at the top of a sheet. */
+.dialog-sheet::before {
+  content: '';
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.dialog-sheet > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The copy that plays the exit: same place, same look, no longer interactive. */
+.dialog-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--backdrop);
+  pointer-events: none;
+  animation: fade-out 220ms var(--ease-in) both;
+}
+
+.dialog-ghost .dialog {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.dialog-ghost .dialog-sheet {
+  animation: sheet-down 220ms var(--ease-in) both;
+}
+
+.dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-head h2 {
+  font-size: 18px;
+}
+
+.dialog-head .link-button {
+  color: var(--text-muted);
+}
+
+.dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Fields keep their own height; only the list in a picker stretches. */
+.dialog-body > * {
+  flex: none;
+}
+
+.dialog-body > p {
+  color: var(--text-muted);
+}
+
+.dialog-error {
+  flex: none;
+  margin: 0 20px 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--problem);
+  background: var(--problem-wash);
+  animation: rise-in var(--smooth) var(--ease) both;
+}
+
+/* The main action stays pinned at the bottom of the sheet, in reach of a thumb. */
+.dialog-foot {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog-footnote {
+  grid-column: 1 / -1;
+}
+
+/* The sum a form works out as it is filled in. */
+.dialog-sum {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--sunken);
+  color: var(--text) !important;
+}
+
+.sale-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sale-total strong {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 32px;
+}
+
+.sale-total span {
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+/* From tablet width up the sheet becomes a centred dialog. */
+@media (min-width: 720px) {
+  .dialog[open] {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dialog-sheet,
+  .dialog.tall .dialog-sheet {
+    width: min(520px, calc(100vw - 48px));
+    height: auto;
+    max-height: calc(100dvh - 64px);
+    margin: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    animation: dialog-in var(--smooth) var(--ease) both;
+  }
+
+  .dialog.tall .dialog-sheet {
+    height: min(680px, calc(100dvh - 64px));
+  }
+
+  .dialog-sheet::before {
+    display: none;
+  }
+
+  .dialog-head {
+    padding-top: 16px;
+  }
+
+  .dialog-ghost .dialog {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dialog-ghost .dialog-sheet {
+    animation: dialog-out 180ms var(--ease-in) both;
+  }
+
+  .dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .dialog-footnote {
+    flex: 1;
+  }
 }
 
 @keyframes dialog-in {
@@ -40,73 +248,46 @@
   }
 }
 
-/* The copy that plays the exit: same place, same look, no longer interactive. */
-.dialog-ghost {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  background: var(--backdrop);
-  pointer-events: none;
-  animation: fade-out 180ms var(--ease-in) both;
+@media (prefers-reduced-motion: reduce) {
+  .dialog-sheet,
+  .dialog-ghost .dialog-sheet {
+    animation-name: fade-in;
+  }
+
+  .dialog-ghost .dialog-sheet {
+    animation-name: fade-out;
+  }
 }
 
-.dialog-ghost .dialog {
-  position: static;
-  display: block;
-  margin: 0;
-  animation: dialog-out 180ms var(--ease-in) both;
-}
-
-.dialog-head {
+/* The plant a quick flow is about, shown at the top of its second step. */
+.picked {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 24px 14px;
-  border-bottom: 1px solid var(--line);
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-wash);
 }
 
-.dialog-head h2 {
-  font-size: 18px;
+.picked-name {
+  font-weight: 600;
 }
 
-.dialog-head .link-button {
+.picked-facts {
   color: var(--text-muted);
+  font-size: 14.5px;
 }
 
-.dialog-body {
+.dialog-more {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 20px 24px 4px;
+  gap: 16px;
+  padding-top: 12px;
 }
 
-.dialog-body > p {
-  color: var(--text-muted);
-}
-
-.dialog-error {
-  margin: 14px 24px 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--problem);
-  background: var(--problem-wash);
-  animation: rise-in var(--smooth) var(--ease) both;
-}
-
-.dialog-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 22px 24px;
-}
-
-/* The sum a form works out for the owner as they type. */
-.dialog-sum {
-  padding: 10px 12px;
-  border-radius: var(--radius-small);
-  background: var(--sunken);
-  color: var(--text) !important;
+.field input.count-input {
+  height: 64px;
+  font-size: 28px;
+  text-align: center;
 }

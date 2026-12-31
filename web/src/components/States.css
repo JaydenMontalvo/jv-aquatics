@@ -10,9 +10,14 @@
 .state {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+  gap: 16px;
   max-width: 640px;
-  padding: 24px 0 8px;
+  padding: 20px 0 8px;
+}
+
+.state .pot-drawing {
+  width: 48px;
+  height: 48px;
 }
 
 .pot-drawing {
@@ -33,6 +38,7 @@
 
 .state-action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 14px;
@@ -81,26 +87,17 @@
   }
 }
 
-.skeleton-table {
-  display: grid;
-  column-gap: 24px;
-}
-
-.skeleton-cell {
+.skeleton-rows > div {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
   height: var(--row);
   border-bottom: 1px solid var(--line);
 }
 
-.skeleton-cell.head {
-  height: 38px;
-  border-bottom-color: var(--line-strong);
-}
-
-.skeleton-cell.head .skeleton-bar {
+.skeleton-rows .skeleton-bar + .skeleton-bar {
   height: 8px;
-  max-width: 72px;
 }
 
 .skeleton-lines {

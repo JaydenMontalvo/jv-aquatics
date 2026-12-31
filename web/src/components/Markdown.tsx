@@ -42,7 +42,7 @@ export function Markdown({ source }: { source: string }) {
           case 'table': {
             const numericColumns = block.header.map((_, column) => isNumericColumn(block.rows, column))
             return (
-              <table key={index} className="table compact">
+              <table key={index}>
                 <thead>
                   <tr>
                     {block.header.map((cell, cellIndex) => (
@@ -56,7 +56,11 @@ export function Markdown({ source }: { source: string }) {
                   {block.rows.map((row, rowIndex) => (
                     <tr key={rowIndex}>
                       {row.map((cell, cellIndex) => (
-                        <td key={cellIndex} className={numericColumns[cellIndex] ? 'num' : undefined}>
+                        <td
+                          key={cellIndex}
+                          className={numericColumns[cellIndex] ? 'num' : undefined}
+                          data-label={(block.header[cellIndex] ?? []).map((part) => part.text).join('')}
+                        >
                           {renderInline(cell)}
                         </td>
                       ))}

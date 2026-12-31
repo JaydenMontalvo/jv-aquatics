@@ -1,0 +1,72 @@
+.batch-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.batch-when {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+.batch-when.overdue {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.batch .meter {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.batch .meter > span {
+  border-radius: 4px;
+}
+
+.batch-facts {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+.batch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.batch-actions .button {
+  min-height: var(--control);
+  padding: 0 10px;
+}
+
+.batch.fresh {
+  animation: row-flash 1.2s var(--ease) both;
+}
+
+.growing-finished {
+  margin-top: 14px;
+}
+
+.sales-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0 14px;
+}
+
+.needs-card {
+  border-color: var(--warn);
+}
+
+@media (min-width: 720px) {
+  .sales-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 640px;
+  }
+}

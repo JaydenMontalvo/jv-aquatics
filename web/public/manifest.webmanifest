@@ -1,0 +1,15 @@
+{
+  "name": "JV Aquatics",
+  "short_name": "JV Aquatics",
+  "description": "Stock, sales and propagation for the shop.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6fafa",
+  "theme_color": "#1f6f73",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

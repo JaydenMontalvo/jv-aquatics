@@ -17,7 +17,7 @@ import type {
 } from '../../types'
 import { ApiError } from '../errors'
 import { changeText } from './assistant'
-import { createDb } from './seed'
+import { FIXTURE_PIN, createDb } from './seed'
 import type { MockServer } from './server'
 import { createMockServer } from './server'
 
@@ -428,5 +428,53 @@ describe('what a proposal will change', () => {
     expect(changeText(db, { ...draft, kind: 'set_price', payload: { plant_id: 0, price_cents: 1 } })).toMatch(
       /no longer/,
     )
+  })
+})
+
+describe('pairing a phone', () => {
+  function phoneServer() {
+    const db = createDb(NOW, 'default', () => NOW)
+    db.access.thisComputer = false
+    db.access.paired = false
+    return { db, phone: createMockServer(db) }
+  }
+
+  it('refuses everything except the access endpoints until the PIN is entered', async () => {
+    const { phone } = phoneServer()
+    await expect(phone.handle('GET', '/api/plants')).rejects.toMatchObject({ status: 401, needsPairing: true })
+    await expect(phone.handle('POST', '/api/sales', { plant_id: 1, quantity: 1 })).rejects.toMatchObject({
+      status: 401,
+    })
+    expect(await phone.handle('GET', '/api/access')).toMatchObject({ paired: false, this_computer: false, pin: null })
+  })
+
+  it('pairs with the right PIN and then answers normally', async () => {
+    const { phone } = phoneServer()
+    expect(await phone.handle('POST', '/api/access/pair', { pin: FIXTURE_PIN })).toMatchObject({
+      paired: true,
+      pin: null,
+    })
+    expect(Array.isArray(await phone.handle('GET', '/api/plants'))).toBe(true)
+  })
+
+  it('rejects a wrong PIN, and locks after five', async () => {
+    const { phone } = phoneServer()
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(phone.handle('POST', '/api/access/pair', { pin: '000000' })).rejects.toMatchObject({ status: 400 })
+    }
+    await expect(phone.handle('POST', '/api/access/pair', { pin: FIXTURE_PIN })).rejects.toMatchObject({ status: 429 })
+  })
+
+  it('shows the PIN only to the computer, and only the computer can forget phones', async () => {
+    const { phone } = phoneServer()
+    await expect(phone.handle('POST', '/api/access/forget')).rejects.toMatchObject({ status: 403 })
+    expect(await call('GET', '/api/access')).toMatchObject({ this_computer: true, pin: FIXTURE_PIN, paired_devices: 1 })
+    expect(await call('POST', '/api/access/forget')).toMatchObject({ paired_devices: 0 })
+  })
+
+  it('will not start an Etsy connection from a phone', async () => {
+    const { phone } = phoneServer()
+    await phone.handle('POST', '/api/access/pair', { pin: FIXTURE_PIN })
+    await expect(phone.handle('POST', '/api/etsy/connect')).rejects.toMatchObject({ status: 403 })
   })
 })

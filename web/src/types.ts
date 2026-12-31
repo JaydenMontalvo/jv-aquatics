@@ -345,3 +345,13 @@ export type NewExpenseBody = { category: string; amount_cents: number; spent_on:
 export type AssistantStatus = { available: boolean; reason: string | null; model: string }
 export type ConversationDetail = { conversation: Conversation; messages: Message[] }
 export type MessageExchange = { user: Message; assistant: Message }
+
+/** Who is asking, and whether they may use the app. See "Using it from a phone". */
+export type Access = {
+  phone_mode: boolean
+  this_computer: boolean
+  paired: boolean
+  phone_url: string | null
+  pin: string | null
+  paired_devices: number
+}

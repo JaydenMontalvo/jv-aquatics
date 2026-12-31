@@ -9,7 +9,7 @@
 .field > label,
 .filter > label {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -21,7 +21,8 @@
 .filter select {
   width: 100%;
   height: var(--control);
-  padding: 0 12px;
+  padding: 0 14px;
+  font-size: 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
   background: var(--surface);
@@ -58,38 +59,49 @@
 
 .field input.number {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 16px;
   text-align: right;
 }
 
 .field-hint {
   color: var(--text-faint);
-  font-size: 13.5px;
-  line-height: 19px;
+  font-size: 14.5px;
+  line-height: 20px;
 }
 
 .field-error {
   color: var(--problem);
-  font-size: 13.5px;
-  line-height: 19px;
+  font-size: 14.5px;
+  line-height: 20px;
 }
 
 .field-row {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 14px 12px;
+}
+
+.field-row > .field {
+  flex: 1 1 130px;
 }
 
 .checkbox {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 0;
+}
+
+.checkbox label {
+  cursor: pointer;
 }
 
 .checkbox input {
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
   accent-color: var(--accent);
 }
 
@@ -131,17 +143,74 @@
 
 .money-input > span {
   position: absolute;
-  left: 12px;
+  left: 14px;
   top: 0;
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 16px;
   line-height: var(--control);
   pointer-events: none;
 }
 
 .field .money-input input {
-  padding-left: 28px;
+  padding-left: 32px;
+}
+
+/* A number with a large minus and plus either side. */
+.stepper-input {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  gap: 8px;
+}
+
+.stepper-input button {
+  height: var(--control);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  font-size: 22px;
+  cursor: pointer;
+  transition:
+    background-color var(--quick) var(--ease),
+    transform var(--quick) var(--ease);
+}
+
+.stepper-input button:active:not(:disabled) {
+  background: var(--accent-wash);
+  transform: scale(0.96);
+}
+
+.stepper-input button:disabled {
+  opacity: 0.45;
+}
+
+.field .stepper-input input.number {
+  font-size: 20px;
+  text-align: center;
+}
+
+.input {
+  width: 100%;
+  height: var(--control);
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  font-size: 16px;
+}
+
+.plant-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plant-picker .rows {
+  margin: 0 -20px;
+}
+
+.plant-picker .row {
+  padding: 8px 20px;
 }
 
 .field-error {

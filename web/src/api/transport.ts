@@ -21,8 +21,8 @@ const httpTransport: Transport = async (method, path, body) => {
   if (!response.ok) {
     // The dev proxy answers with a bare 5xx when the backend is not running.
     if (!isJson) throw new ApiError('', response.status >= 500 ? 0 : response.status)
-    const payload = (await response.json()) as { error?: string }
-    throw new ApiError(payload.error ?? '', response.status)
+    const payload = (await response.json()) as { error?: string; pair?: boolean }
+    throw new ApiError(payload.error ?? '', response.status, response.status === 401 && payload.pair === true)
   }
   return isJson ? response.json() : response.text()
 }
@@ -32,7 +32,20 @@ const transport: Promise<Transport> = IS_FIXTURE_MODE
   ? import('./mock').then((mock) => mock.createFixtureTransport())
   : Promise.resolve(httpTransport)
 
+const unpairedListeners = new Set<() => void>()
+
+/** Calls `listener` whenever any request is refused because this device is not paired. */
+export function onUnpaired(listener: () => void): () => void {
+  unpairedListeners.add(listener)
+  return () => unpairedListeners.delete(listener)
+}
+
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const send = await transport
-  return (await send(method, path, body)) as T
+  try {
+    return (await send(method, path, body)) as T
+  } catch (error) {
+    if (error instanceof ApiError && error.needsPairing) unpairedListeners.forEach((listener) => listener())
+    throw error
+  }
 }

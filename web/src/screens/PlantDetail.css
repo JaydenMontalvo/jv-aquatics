@@ -1,35 +1,65 @@
-.plant-sales {
-  margin-top: 20px;
-  color: var(--text-muted);
+.plant-stock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
-.plant-sales strong {
-  color: var(--text);
+.plant-stock-label {
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+/* The one figure the owner came for, in the largest type on the screen. */
+.plant-stock-figure {
+  font-size: 30px;
   font-weight: 600;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+}
+
+.plant-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.plant-actions .button {
+  min-height: var(--control-primary);
+}
+
+.plant-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plant-sections .rows {
+  margin-bottom: 4px;
+}
+
+.plant-add {
+  margin: 8px 0;
 }
 
 .plant-notes {
-  max-width: 72ch;
-  margin-top: 10px;
-  padding-left: 10px;
-  border-left: 2px solid var(--line-strong);
+  padding: 8px 0;
   white-space: pre-line;
 }
 
-.plant-history th:nth-child(1),
-.plant-batches th:nth-child(1) {
-  width: 210px;
+.plant-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
-.plant-history th:nth-child(2) {
-  width: 80px;
-}
-
-.plant-history th:nth-child(3),
-.plant-batches th:nth-child(2) {
-  width: 260px;
-}
-
-.plant-batches th:nth-child(3) {
-  width: 90px;
+@media (min-width: 720px) {
+  .plant-actions {
+    max-width: 420px;
+  }
 }

@@ -1,20 +1,26 @@
 import { useState } from 'react'
 import { api } from '../api'
+import { Card, Row, Rows, Tile } from '../components/Card'
+import { WeeklyRevenueChart } from '../components/charts'
 import { GettingStarted } from '../components/GettingStarted'
+import { NAV_ICONS } from '../components/icons'
 import { Link } from '../components/Link'
 import { Money } from '../components/Money'
-import { PageHeader, Section } from '../components/PageHeader'
 import { PlantStatusWord } from '../components/PlantStatusWord'
-import { RowChevron, openRow } from '../components/RowLink'
-import { ResourceView, SkeletonLines, SkeletonTable } from '../components/States'
-import { StockAmount, TickedMoney, TickedNumber } from '../components/Ticked'
+import { ResourceView, SkeletonLines, SkeletonRows } from '../components/States'
+import { TickedMoney, TickedNumber } from '../components/Ticked'
+import { StartBatchDialog } from '../dialogs/BatchDialogs'
+import { CountStockSheet } from '../dialogs/CountStockSheet'
+import { LogSaleSheet } from '../dialogs/LogSaleSheet'
 import { useResource } from '../hooks/useResource'
+import { useShop } from '../hooks/useShop'
+import { useToast } from '../hooks/useToast'
 import { formatDate, formatDayMonth, relativeDay } from '../lib/dates'
 import type { Step } from '../lib/gettingStarted'
 import { gettingStartedSteps } from '../lib/gettingStarted'
-import { channelLabel } from '../lib/labels'
-import { describeChange, formatBundles, formatNumber, formatStock, formatUnits, pluralize } from '../lib/units'
-import type { Batch, Dashboard, Plant } from '../types'
+import { channelLabel, sentenceCase } from '../lib/labels'
+import { describeChange, formatBundles, formatStock, formatUnits, pluralize } from '../lib/units'
+import type { Dashboard, Overview, Plant } from '../types'
 import './Home.css'
 
 const HIDE_KEY = 'jv-aquatics-getting-started-hidden'
@@ -27,291 +33,69 @@ function readHidden(): boolean {
   }
 }
 
-function Summary({ data }: { data: Dashboard }) {
-  const now = data.totals_30d
-  const before = data.totals_prev_30d
-  return (
-    <p className="home-summary">
-      In the last 30 days you took{' '}
-      <strong>
-        <TickedMoney cents={now.revenue_cents} />
-      </strong>{' '}
-      from{' '}
-      <strong>
-        <TickedNumber value={now.orders} />
-      </strong>{' '}
-      {pluralize('order', now.orders)} and{' '}
-      <strong>
-        <TickedNumber value={now.bundles} />
-      </strong>{' '}
-      {pluralize('bundle', now.bundles)}, and spent{' '}
-      <strong>
-        <TickedMoney cents={now.expenses_cents} />
-      </strong>
-      .{' '}
-      <span className="home-compare">
-        Against the 30 days before, revenue is {describeChange(now.revenue_cents, before.revenue_cents)}, orders are{' '}
-        {describeChange(now.orders, before.orders)} and bundles are {describeChange(now.bundles, before.bundles)}.
-      </span>
-    </p>
-  )
+type Waiting = { key: string; title: string; sub: string; to: string; query?: Record<string, string> }
+
+/** The things that are waiting for the owner, one line each, only where there are any. */
+export function needsYou(data: Dashboard): Waiting[] {
+  const names = (plants: Plant[]) =>
+    plants
+      .slice(0, 2)
+      .map((plant) => plant.name)
+      .join(', ') + (plants.length > 2 ? ` and ${plants.length - 2} more` : '')
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const rows: Waiting[] = []
+  if (data.negative_stock.length > 0) {
+    rows.push({
+      key: 'count',
+      title: count(data.negative_stock.length, 'plant needs counting', 'plants need counting'),
+      sub: `${names(data.negative_stock)}: more sold than was recorded`,
+      to: '/plants',
+      query: { show: 'out' },
+    })
+  }
+  if (data.low_stock.length > 0) {
+    rows.push({
+      key: 'low',
+      title: count(data.low_stock.length, 'plant running low', 'plants running low'),
+      sub: names(data.low_stock),
+      to: '/plants',
+      query: { show: 'low' },
+    })
+  }
+  if (data.unmatched_sales > 0) {
+    rows.push({
+      key: 'match',
+      title: count(data.unmatched_sales, 'Etsy sale to match', 'Etsy sales to match'),
+      sub: 'Not out of stock yet',
+      to: '/sales',
+    })
+  }
+  if (data.pending_proposals > 0) {
+    rows.push({
+      key: 'suggest',
+      title: count(data.pending_proposals, 'suggestion to approve', 'suggestions to approve'),
+      sub: 'From the assistant',
+      to: '/assistant/suggestions',
+    })
+  }
+  if (data.overdue_batches.length > 0) {
+    rows.push({
+      key: 'overdue',
+      title: count(data.overdue_batches.length, 'batch overdue', 'batches overdue'),
+      sub: data.overdue_batches.map((batch) => batch.plant_name).join(', '),
+      to: '/growing',
+    })
+  }
+  return rows
 }
 
-function LowStock({ plants }: { plants: Plant[] }) {
-  return (
-    <Section title="Running low" aside={<Link to="/insights">See what to do about it</Link>}>
-      {plants.length === 0 ? (
-        <p className="section-note">Nothing is running low.</p>
-      ) : (
-        <table className="table rows-open">
-          <thead>
-            <tr>
-              <th scope="col">Plant</th>
-              <th scope="col">In stock</th>
-              <th scope="col">Running low at</th>
-              <th scope="col">Status</th>
-              <td />
-            </tr>
-          </thead>
-          <tbody>
-            {plants.map((plant) => (
-              <tr key={plant.id} className="clickable" onClick={openRow(`/plants/${plant.id}`)}>
-                <th scope="row">
-                  <Link to={`/plants/${plant.id}`} className="row-link">
-                    {plant.name}
-                  </Link>
-                </th>
-                <td className="nowrap">
-                  <StockAmount plant={plant} />
-                </td>
-                <td className="sub nowrap">
-                  {plant.bundle_size > 1
-                    ? formatBundles(plant.low_stock_bundles)
-                    : formatUnits(plant.low_stock_bundles, plant.unit_name)}
-                </td>
-                <td>
-                  <PlantStatusWord plant={plant} />
-                </td>
-                <RowChevron />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  )
-}
-
-function Oversold({ plants }: { plants: Plant[] }) {
-  if (plants.length === 0) return null
-  return (
-    <Section title="Sold more than recorded">
-      <p className="section-note">
-        More of these was sold than the stock count said was there, so the count needs checking. Count the tank, then
-        open the plant and press Adjust stock.
-      </p>
-      <ul className="home-list">
-        {plants.map((plant) => (
-          <li key={plant.id}>
-            <Link to={`/plants/${plant.id}`} className="row-link">
-              {plant.name}
-            </Link>
-            <span className="home-problem">{formatStock(plant.stock_units, plant.bundle_size, plant.unit_name)}</span>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  )
-}
-
-type WaitingProps = {
-  title: string
-  count: number
-  sentence: string
-  to: string
-  query?: Record<string, string>
-  action: string
-}
-
-function Waiting({ title, count, sentence, to, query, action }: WaitingProps) {
-  return (
-    <Section title={title}>
-      {count === 0 ? (
-        <p className="section-note">Nothing is waiting.</p>
-      ) : (
-        <div className="home-waiting">
-          <p>
-            <strong className="mono">
-              <TickedNumber value={count} />
-            </strong>{' '}
-            {sentence}
-          </p>
-          <Link to={to} query={query} className="button">
-            {action}
-          </Link>
-        </div>
-      )}
-    </Section>
-  )
-}
-
-function Batches({ title, batches, today, empty }: { title: string; batches: Batch[]; today: string; empty: string }) {
-  return (
-    <Section title={title} aside={<Link to="/propagation">All batches</Link>}>
-      {batches.length === 0 ? (
-        <p className="section-note">{empty}</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Plant</th>
-              <th scope="col">Expected ready</th>
-              <th scope="col" className="num">
-                Expected
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {batches.map((batch) => (
-              <tr key={batch.id}>
-                <th scope="row">{batch.plant_name}</th>
-                <td>
-                  {batch.expected_ready_on ? (
-                    <>
-                      {formatDayMonth(batch.expected_ready_on)}{' '}
-                      <span className="sub">{relativeDay(batch.expected_ready_on, today)}</span>
-                    </>
-                  ) : (
-                    <span className="sub">No date</span>
-                  )}
-                </td>
-                <td className="num">{formatNumber(batch.expected_units)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  )
-}
-
-function RecentSales({ data }: { data: Dashboard }) {
-  return (
-    <Section title="Recent sales" aside={<Link to="/sales">All sales</Link>}>
-      {data.recent_sales.length === 0 ? (
-        <p className="section-note">No sales yet. Press Log a sale at the top of this page to add the first one.</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Plant</th>
-              <th scope="col">Sold through</th>
-              <th scope="col" className="num">
-                Bundles
-              </th>
-              <th scope="col" className="num">
-                Total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.recent_sales.map((sale) => (
-              <tr key={sale.id}>
-                <td className="nowrap">{formatDayMonth(sale.sold_at)}</td>
-                <th scope="row">{sale.plant_name ?? <span className="sub">Waiting to be matched</span>}</th>
-                <td>{channelLabel(sale.channel)}</td>
-                <td className="num">{sale.quantity}</td>
-                <td className="num">
-                  <Money cents={sale.total_cents} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  )
-}
-
-function Today({ data }: { data: Dashboard }) {
-  const unmatched = data.unmatched_sales
-  return (
-    <>
-      <Summary data={data} />
-      <div className="home-grid">
-        <div className="stack">
-          <LowStock plants={data.low_stock} />
-          <RecentSales data={data} />
-        </div>
-        <div className="stack">
-          <Oversold plants={data.negative_stock} />
-          <Waiting
-            title="Sales waiting to be matched"
-            count={unmatched}
-            sentence={`Etsy ${unmatched === 1 ? 'sale is' : 'sales are'} not linked to a plant yet, so ${unmatched === 1 ? 'it has' : 'they have'} not come out of stock.`}
-            to="/sales"
-            query={{ view: 'unmatched' }}
-            action="Match them"
-          />
-          <Waiting
-            title="Suggestions waiting for you"
-            count={data.pending_proposals}
-            sentence={`${data.pending_proposals === 1 ? 'suggestion' : 'suggestions'} from the assistant. Nothing changes until you approve.`}
-            to="/assistant/suggestions"
-            action="Review"
-          />
-          <Batches
-            title="Overdue batches"
-            batches={data.overdue_batches}
-            today={data.today}
-            empty="No batch is overdue."
-          />
-          <Batches
-            title="Batches ready soon"
-            batches={data.ready_soon_batches}
-            today={data.today}
-            empty="No batch is due in the next two weeks."
-          />
-        </div>
-      </div>
-      {!data.etsy.connected && (
-        <p className="home-etsy">
-          Etsy is not connected, so Etsy sales arrive only when you import an order file.{' '}
-          <Link to="/settings">Connect it in Settings</Link>
-        </p>
-      )}
-    </>
-  )
-}
-
-function HomeSkeleton() {
-  return (
-    <>
-      <div className="home-summary">
-        <SkeletonLines lines={2} />
-      </div>
-      <div className="home-grid">
-        <div className="stack">
-          <SkeletonTable columns={4} rows={5} />
-          <SkeletonTable columns={5} rows={8} />
-        </div>
-        <div className="stack">
-          <SkeletonLines lines={3} />
-          <SkeletonLines lines={2} />
-          <SkeletonTable columns={3} rows={3} />
-        </div>
-      </div>
-    </>
-  )
-}
-
-type HomeData = { dashboard: Dashboard; steps: Step[] }
+type HomeData = { dashboard: Dashboard; overview: Overview; plants: Plant[]; steps: Step[] }
 
 async function loadHome(): Promise<HomeData> {
-  const [dashboard, plants, sales, etsySales, conversations] = await Promise.all([
+  const [dashboard, overview, plants, sales, etsySales, conversations] = await Promise.all([
     api.dashboard(),
-    api.plants.list(true),
+    api.insights.overview(90),
+    api.plants.list(false),
     api.sales.list({ limit: 1 }),
     api.sales.list({ channel: 'etsy', limit: 1 }),
     // The assistant may not be set up; that should not stop Home from loading.
@@ -324,13 +108,159 @@ async function loadHome(): Promise<HomeData> {
     etsySales: etsySales.total,
     conversations: conversations.length,
   })
-  return { dashboard, steps }
+  return { dashboard, overview, plants, steps }
 }
+
+function Today({ data }: { data: HomeData }) {
+  const { dashboard, overview } = data
+  const now = dashboard.totals_30d
+  const before = dashboard.totals_prev_30d
+  const waiting = needsYou(dashboard)
+
+  return (
+    <div className="cards">
+      <Card title="Needs you" className="span-all">
+        {waiting.length === 0 ? (
+          <p className="card-note">Nothing needs you right now.</p>
+        ) : (
+          <Rows>
+            {waiting.map((row) => (
+              <Row key={row.key} title={row.title} sub={row.sub} to={row.to} query={row.query} />
+            ))}
+          </Rows>
+        )}
+      </Card>
+
+      <Card title="Last 30 days">
+        <div className="tiles">
+          <Tile
+            label="Takings"
+            value={<TickedMoney cents={now.revenue_cents} />}
+            note={`${describeChange(now.revenue_cents, before.revenue_cents)} on the 30 days before`}
+          />
+          <Tile
+            label="Bundles sold"
+            value={<TickedNumber value={now.bundles} />}
+            note={describeChange(now.bundles, before.bundles)}
+          />
+        </div>
+        {overview.orders > 0 && (
+          <figure className="home-chart">
+            <figcaption>Takings by week</figcaption>
+            <WeeklyRevenueChart weeks={overview.by_week} />
+          </figure>
+        )}
+      </Card>
+
+      <Card title="Ask about your shop">
+        <Rows>
+          <Row
+            icon={NAV_ICONS['/assistant']}
+            title="Ask the assistant"
+            sub={'Try "What am I about to run out of?"'}
+            to="/assistant"
+          />
+        </Rows>
+      </Card>
+
+      <Card
+        title="Running low"
+        aside={
+          <Link to="/plants" query={{ show: 'low' }}>
+            See all
+          </Link>
+        }
+      >
+        {dashboard.low_stock.length === 0 ? (
+          <p className="card-note">Nothing is running low.</p>
+        ) : (
+          <Rows>
+            {dashboard.low_stock.slice(0, 3).map((plant) => (
+              <Row
+                key={plant.id}
+                title={plant.name}
+                sub={formatStock(plant.stock_units, plant.bundle_size, plant.unit_name)}
+                end={<PlantStatusWord plant={plant} />}
+                to={`/plants/${plant.id}`}
+              />
+            ))}
+          </Rows>
+        )}
+      </Card>
+
+      <Card title="Ready soon" aside={<Link to="/growing">See all</Link>}>
+        {dashboard.ready_soon_batches.length === 0 ? (
+          <p className="card-note">No batch is due in the next two weeks.</p>
+        ) : (
+          <Rows>
+            {dashboard.ready_soon_batches.slice(0, 3).map((batch) => (
+              <Row
+                key={batch.id}
+                title={batch.plant_name}
+                sub={
+                  batch.expected_ready_on
+                    ? `${sentenceCase(relativeDay(batch.expected_ready_on, dashboard.today))} · ${formatDayMonth(batch.expected_ready_on)} · ${batch.expected_units} expected`
+                    : `No date · ${batch.expected_units} expected`
+                }
+                to="/growing"
+              />
+            ))}
+          </Rows>
+        )}
+      </Card>
+
+      <Card title="Latest sales" aside={<Link to="/sales">See all</Link>} className="span-all">
+        {dashboard.recent_sales.length === 0 ? (
+          <p className="card-note">No sales yet.</p>
+        ) : (
+          <Rows>
+            {dashboard.recent_sales.slice(0, 5).map((sale) => (
+              <Row
+                key={sale.id}
+                title={sale.plant_name ?? 'Waiting to be matched'}
+                sub={`${formatDayMonth(sale.sold_at)} · ${channelLabel(sale.channel)} · ${
+                  sale.plant_id === null ? `${sale.quantity} sold` : formatBundles(sale.quantity)
+                }`}
+                end={
+                  <span className="mono">
+                    <Money cents={sale.total_cents} />
+                  </span>
+                }
+              />
+            ))}
+          </Rows>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="cards">
+      <Card className="span-all">
+        <SkeletonRows rows={2} />
+      </Card>
+      <Card>
+        <SkeletonLines lines={4} />
+      </Card>
+      <Card>
+        <SkeletonRows rows={3} />
+      </Card>
+    </div>
+  )
+}
+
+type Open = 'sale' | 'count' | 'batch' | null
 
 export function Home() {
   const home = useResource('home', loadHome)
+  const { settings, refreshCounts } = useShop()
+  const toast = useToast()
   const [hidden, setHidden] = useState(readHidden)
-  const hasPlants = home.data?.steps[0]?.done ?? false
+  const [open, setOpen] = useState<Open>(null)
+  const plants = home.data?.plants ?? []
+  const hasPlants = plants.length > 0
 
   const hide = () => {
     setHidden(true)
@@ -340,40 +270,70 @@ export function Home() {
       // Without storage the list simply comes back next visit.
     }
   }
+  const done = (text: string) => {
+    setOpen(null)
+    toast.done(text)
+    refreshCounts()
+    home.reload()
+  }
 
   return (
     <>
-      <PageHeader
-        title="Home"
-        lead={
-          home.data
-            ? `${formatDate(home.data.dashboard.today)}. What needs your attention in the shop today.`
-            : 'What needs your attention in the shop today.'
-        }
-        actions={
-          hasPlants && (
-            <Link to="/sales" query={{ log: 1 }} className="button primary">
-              Log a sale
-            </Link>
-          )
-        }
-      />
+      <header className="home-head">
+        <h1>{settings.shop_name}</h1>
+        {home.data && <p>{formatDate(home.data.dashboard.today)}</p>}
+      </header>
+      <div className="home-actions">
+        <button type="button" className="home-action main" disabled={!hasPlants} onClick={() => setOpen('sale')}>
+          {NAV_ICONS['/sales']}
+          Log a sale
+        </button>
+        <button type="button" className="home-action" disabled={!hasPlants} onClick={() => setOpen('count')}>
+          {NAV_ICONS['count']}
+          Count stock
+        </button>
+        <button type="button" className="home-action" disabled={!hasPlants} onClick={() => setOpen('batch')}>
+          {NAV_ICONS['/growing']}
+          Start a batch
+        </button>
+      </div>
       <ResourceView resource={home} skeleton={<HomeSkeleton />}>
-        {({ dashboard, steps }) => (
+        {(data) => (
           <>
-            {!hidden && <GettingStarted steps={steps} onDismiss={hide} />}
-            {hasPlants ? (
-              <Today data={dashboard} />
-            ) : (
-              hidden && (
-                <p className="section-note">
-                  There are no plants yet. <Link to="/plants">Add your first plant</Link> to get going.
-                </p>
-              )
-            )}
+            {!hidden && <GettingStarted steps={data.steps} onDismiss={hide} />}
+            {hasPlants && <Today data={data} />}
           </>
         )}
       </ResourceView>
+      {open === 'sale' && (
+        <LogSaleSheet
+          plants={plants}
+          onClose={() => setOpen(null)}
+          onSaved={(sale, plant) =>
+            done(`Sale saved: ${sale.quantity} ${pluralize('bundle', sale.quantity)} of ${plant.name}`)
+          }
+        />
+      )}
+      {open === 'count' && (
+        <CountStockSheet
+          plants={plants}
+          onClose={() => setOpen(null)}
+          onSaved={(plant, changed) =>
+            done(
+              changed
+                ? `${plant.name} is now ${formatUnits(plant.stock_units, plant.unit_name)}`
+                : `${plant.name} already matched. Nothing changed`,
+            )
+          }
+        />
+      )}
+      {open === 'batch' && (
+        <StartBatchDialog
+          plants={plants}
+          onClose={() => setOpen(null)}
+          onSaved={(batch) => done(`Batch started: ${batch.plant_name}`)}
+        />
+      )}
     </>
   )
 }

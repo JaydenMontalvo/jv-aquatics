@@ -126,18 +126,21 @@ function Composer({ disabled, busy, draft, onDraft, onSend }: ComposerProps) {
   }
   return (
     <form className="composer" onSubmit={submit}>
-      <label htmlFor="assistant-question">Your question</label>
+      <label htmlFor="assistant-question" className="visually-hidden">
+        Your question
+      </label>
       <textarea
         id="assistant-question"
-        rows={2}
-        placeholder="For example: what am I about to run out of?"
+        rows={1}
+        placeholder="Ask about your shop"
+        enterKeyHint="send"
         value={draft}
         disabled={disabled}
         onChange={(event) => onDraft(event.target.value)}
         onKeyDown={onKeyDown}
       />
       <div className="composer-foot">
-        <p>The assistant can only suggest changes. Nothing happens until you approve.</p>
+        <p>It can only suggest. Nothing changes until you approve.</p>
         <button type="submit" className="button primary" disabled={disabled || busy || draft.trim() === ''}>
           {busy ? 'Working' : 'Ask'}
         </button>
@@ -159,50 +162,30 @@ function Unavailable({ status }: { status: AssistantStatus }) {
 type ListProps = {
   conversations: Conversation[]
   currentId: number | null
-  suggestions: boolean
-  pendingCount: number
   onRemove: (conversation: Conversation) => void
 }
 
-function ConversationList({ conversations, currentId, suggestions, pendingCount, onRemove }: ListProps) {
+/** Earlier conversations, tucked away until asked for. */
+function ConversationList({ conversations, currentId, onRemove }: ListProps) {
   return (
-    <nav className="conversations" aria-label="Conversations">
-      <Link to="/assistant" className="button">
-        New conversation
-      </Link>
-      <Link
-        to="/assistant/suggestions"
-        className="conversation-suggestions"
-        aria-current={suggestions ? 'page' : undefined}
-      >
-        Suggestions
-        {pendingCount > 0 && <span className="tab-count">{pendingCount}</span>}
-      </Link>
-      {conversations.length === 0 ? (
-        <p className="conversations-empty">Your conversations will be listed here.</p>
-      ) : (
-        <ul>
-          {conversations.map((conversation) => (
-            <li key={conversation.id}>
-              <Link
-                to={`/assistant/${conversation.id}`}
-                aria-current={conversation.id === currentId ? 'page' : undefined}
-              >
-                <span className="conversation-title">{conversation.title}</span>
-                <span className="conversation-date">{formatDayMonth(conversation.created_at)}</span>
-              </Link>
-              <button
-                type="button"
-                className="link-button quiet conversation-remove"
-                onClick={() => onRemove(conversation)}
-              >
-                Delete<span className="visually-hidden"> conversation: {conversation.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
+    <Collapsible summary={`Earlier conversations (${conversations.length})`} className="conversations">
+      <ul>
+        {conversations.map((conversation) => (
+          <li key={conversation.id}>
+            <Link
+              to={`/assistant/${conversation.id}`}
+              aria-current={conversation.id === currentId ? 'page' : undefined}
+            >
+              <span className="conversation-title">{conversation.title}</span>
+              <span className="conversation-date">{formatDayMonth(conversation.created_at)}</span>
+            </Link>
+            <button type="button" className="link-button quiet" onClick={() => onRemove(conversation)}>
+              Delete<span className="visually-hidden"> conversation: {conversation.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Collapsible>
   )
 }
 
@@ -211,7 +194,7 @@ function Suggestions({ onDecided }: { onDecided: (proposal: Proposal) => void })
   const [decided, setDecided] = useState<Record<number, Proposal>>({})
   return (
     <section className="chat" aria-label="Suggestions">
-      <div className="chat-scroll">
+      <div className="chat-messages">
         <h2>Suggestions waiting for you</h2>
         <p className="muted chat-lead">
           Changes the assistant has suggested. Each one does nothing until you approve it.
@@ -263,7 +246,6 @@ export function Assistant({ conversationId, suggestions }: Props) {
   // A conversation that was just created here has nothing to fetch yet, and fetching it
   // would race with the first message being sent.
   const localThreadId = useRef<number | null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (conversationId === null) {
@@ -291,9 +273,8 @@ export function Assistant({ conversationId, suggestions }: Props) {
 
   const messageCount = thread?.messages.length ?? 0
   useEffect(() => {
-    // Scroll the conversation itself, never the page, so the question box stays put.
-    const scroller = scrollRef.current
-    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+    // New messages arrive at the bottom of the page; follow them there.
+    if (messageCount > 0 || pending) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
   }, [messageCount, pending])
 
   const send = async (content: string) => {
@@ -350,69 +331,65 @@ export function Assistant({ conversationId, suggestions }: Props) {
 
   return (
     <>
-      <PageHeader
-        title="Assistant"
-        lead="Ask about your shop in your own words. It reads your stock and sales and can suggest changes, which only happen if you approve them."
-      />
-      <div className="assistant">
-        <ResourceView resource={conversations} skeleton={<SkeletonLines lines={6} />} className="assistant-side">
-          {(list) => (
-            <ConversationList
-              conversations={list}
-              currentId={conversationId}
-              suggestions={suggestions}
-              pendingCount={counts.suggestions}
-              onRemove={setRemoving}
-            />
-          )}
-        </ResourceView>
-
-        {suggestions ? (
-          <Suggestions onDecided={decided} />
-        ) : (
-          <section className="chat" aria-label="Conversation">
-            <div className="chat-scroll" ref={scrollRef}>
-              {status.data && !status.data.available && <Unavailable status={status.data} />}
-              {status.error !== null && status.data === undefined && (
-                <ErrorState error={status.error} onRetry={status.reload} />
-              )}
-              {loadError !== null && <ErrorState error={loadError} onRetry={() => setReloads((count) => count + 1)} />}
-              {conversationId !== null && thread === null && loadError === null && <SkeletonLines lines={6} />}
-              {thread?.messages.map((message) => (
-                <MessageBlock
-                  key={message.id}
-                  message={message}
-                  plants={plantList}
-                  fresh={freshIds.includes(message.id)}
-                  onProposal={decided}
-                />
-              ))}
-              {isWorking && pending && <Working content={pending.content} />}
-              {isEmpty && available && (
-                <div className="starters">
-                  <p className="muted">Not sure what to ask? Press one of these:</p>
-                  <ul>
-                    {STARTERS.map((question) => (
-                      <li key={question}>
-                        <button type="button" className="button" onClick={() => void send(question)}>
-                          {question}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-            <Composer
-              disabled={!available}
-              busy={pending !== null}
-              draft={draft}
-              onDraft={setDraft}
-              onSend={(text) => void send(text)}
-            />
-          </section>
-        )}
+      <PageHeader title="Assistant" lead="Ask about your shop. It can suggest changes; you decide." />
+      <div className="assistant-tools">
+        <Link to="/assistant" className="button small">
+          New conversation
+        </Link>
+        <Link to="/assistant/suggestions" className="button small" aria-current={suggestions ? 'page' : undefined}>
+          Suggestions
+          {counts.suggestions > 0 && <span className="badge">{counts.suggestions}</span>}
+        </Link>
       </div>
+      {conversations.data && conversations.data.length > 0 && (
+        <ConversationList conversations={conversations.data} currentId={conversationId} onRemove={setRemoving} />
+      )}
+
+      {suggestions ? (
+        <Suggestions onDecided={decided} />
+      ) : (
+        <section className="chat" aria-label="Conversation">
+          <div className="chat-messages">
+            {status.data && !status.data.available && <Unavailable status={status.data} />}
+            {status.error !== null && status.data === undefined && (
+              <ErrorState error={status.error} onRetry={status.reload} />
+            )}
+            {loadError !== null && <ErrorState error={loadError} onRetry={() => setReloads((count) => count + 1)} />}
+            {conversationId !== null && thread === null && loadError === null && <SkeletonLines lines={6} />}
+            {thread?.messages.map((message) => (
+              <MessageBlock
+                key={message.id}
+                message={message}
+                plants={plantList}
+                fresh={freshIds.includes(message.id)}
+                onProposal={decided}
+              />
+            ))}
+            {isWorking && pending && <Working content={pending.content} />}
+            {isEmpty && available && (
+              <div className="starters">
+                <p className="muted">Not sure what to ask? Tap one:</p>
+                <ul>
+                  {STARTERS.map((question) => (
+                    <li key={question}>
+                      <button type="button" className="button" onClick={() => void send(question)}>
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <Composer
+            disabled={!available}
+            busy={pending !== null}
+            draft={draft}
+            onDraft={setDraft}
+            onSend={(text) => void send(text)}
+          />
+        </section>
+      )}
       {removing && (
         <ConfirmDialog
           title="Delete this conversation?"

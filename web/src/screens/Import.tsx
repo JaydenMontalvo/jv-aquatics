@@ -3,8 +3,10 @@ import { useRef, useState } from 'react'
 import { api } from '../api'
 import { CheckIcon } from '../components/icons'
 import { Link } from '../components/Link'
-import { PageHeader, Section } from '../components/PageHeader'
-import { Notice, ResourceView, SkeletonTable } from '../components/States'
+import { Card, Row, Rows } from '../components/Card'
+import { Collapsible } from '../components/Collapsible'
+import { PageHeader } from '../components/PageHeader'
+import { Notice, ResourceView, SkeletonRows } from '../components/States'
 import type { Tone } from '../components/StatusWord'
 import { StatusWord } from '../components/StatusWord'
 import { useResource } from '../hooks/useResource'
@@ -216,37 +218,23 @@ function Preview({
       )}
       {preview.rows.length > 0 && (
         <div className="import-rows">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col" className="num">
-                  Line
-                </th>
-                <th scope="col">What it will do</th>
-                <th scope="col">Status</th>
-                <th scope="col">Message</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.rows.map((row) => {
-                const [tone, word] = ROW_STATUS[row.status]
-                return (
-                  <tr key={row.line}>
-                    <td className="num sub">{row.line}</td>
-                    <td className="wrap-cell">{row.summary}</td>
-                    <td>
-                      <StatusWord tone={tone}>{word}</StatusWord>
-                    </td>
-                    <td className="wrap-cell sub">{row.message}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <Rows>
+            {preview.rows.map((row) => {
+              const [tone, word] = ROW_STATUS[row.status]
+              return (
+                <Row
+                  key={row.line}
+                  title={<span className="import-summary">{row.summary}</span>}
+                  sub={[`Line ${row.line}`, row.message].filter(Boolean).join(' · ')}
+                  end={<StatusWord tone={tone}>{word}</StatusWord>}
+                />
+              )
+            })}
+          </Rows>
         </div>
       )}
       {counts.total > preview.rows.length && (
-        <p className="table-foot">
+        <p className="card-note">
           Showing the first {preview.rows.length} of {formatNumber(counts.total)} rows. All of them are counted above.
         </p>
       )}
@@ -257,7 +245,7 @@ function Preview({
             ? `Nothing has been saved yet. Confirming saves ${formatNumber(toSave)} ${toSave === 1 ? 'row' : 'rows'}${counts.invalid + counts.duplicate > 0 ? ' and skips the rest' : ''}.`
             : 'There is nothing in this file to save.'}
         </p>
-        <div className="row">
+        <div className="inline">
           <button type="button" className="button" onClick={onReset}>
             Choose a different file
           </button>
@@ -302,42 +290,24 @@ function Result({ result, onReset }: { result: ImportResult; onReset: () => void
 }
 
 function History({ imports }: { imports: ImportResult[] }) {
-  if (imports.length === 0) return <p className="section-note">Nothing has been imported yet.</p>
+  if (imports.length === 0) return <p className="card-note">Nothing has been imported yet.</p>
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th scope="col">When</th>
-          <th scope="col">What</th>
-          <th scope="col">File</th>
-          <th scope="col" className="num">
-            Saved
-          </th>
-          <th scope="col" className="num">
-            Already imported
-          </th>
-          <th scope="col" className="num">
-            Needed matching
-          </th>
-          <th scope="col" className="num">
-            Problems
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {imports.map((item) => (
-          <tr key={item.id}>
-            <td className="nowrap">{formatDateTime(item.created_at)}</td>
-            <th scope="row">{importKindLabel(item.kind)}</th>
-            <td className="sub">{item.filename}</td>
-            <td className="num">{formatNumber(item.rows_imported)}</td>
-            <td className="num">{formatNumber(item.rows_duplicate)}</td>
-            <td className="num">{formatNumber(item.rows_unmatched)}</td>
-            <td className="num">{formatNumber(item.rows_invalid)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Rows>
+      {imports.map((item) => (
+        <Row
+          key={item.id}
+          title={importKindLabel(item.kind)}
+          sub={[
+            formatDateTime(item.created_at),
+            `${formatNumber(item.rows_imported)} saved`,
+            item.rows_unmatched > 0 ? `${formatNumber(item.rows_unmatched)} needed matching` : '',
+            item.rows_invalid > 0 ? `${formatNumber(item.rows_invalid)} problems` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+      ))}
+    </Rows>
   )
 }
 
@@ -354,11 +324,8 @@ export function Import() {
 
   return (
     <>
-      <PageHeader
-        title="Import"
-        lead="Bring in your stock list or past sales from a file. You always check it first, and nothing is saved until you confirm."
-      />
-      <div className="stack">
+      <PageHeader title="Import" lead="Nothing is saved until you have checked it." />
+      <div className="import">
         <div>
           <Stepper current={result ? 3 : preview ? 2 : 1} />
           <div key={result ? 3 : preview ? 2 : 1} className="rise-in">
@@ -382,11 +349,13 @@ export function Import() {
             )}
           </div>
         </div>
-        <Section title="Past imports">
-          <ResourceView resource={history} skeleton={<SkeletonTable columns={7} rows={3} />}>
-            {(imports) => <History imports={imports} />}
-          </ResourceView>
-        </Section>
+        <Card>
+          <Collapsible summary="Past imports">
+            <ResourceView resource={history} skeleton={<SkeletonRows rows={3} />}>
+              {(imports) => <History imports={imports} />}
+            </ResourceView>
+          </Collapsible>
+        </Card>
       </div>
     </>
   )

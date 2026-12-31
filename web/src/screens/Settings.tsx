@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { Checkbox, Field, FieldRow } from '../components/Field'
-import { PageHeader, Section } from '../components/PageHeader'
+import { Card } from '../components/Card'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { PageHeader } from '../components/PageHeader'
 import { Notice, ResourceView, SkeletonLines } from '../components/States'
 import { StatusWord } from '../components/StatusWord'
 import { useResource } from '../hooks/useResource'
@@ -82,7 +84,7 @@ function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (set
           )}
         </Field>
       </FieldRow>
-      <div className="row">
+      <div className="inline">
         <button type="submit" className="button primary" disabled={busy || !changed}>
           {busy ? 'Saving' : 'Save settings'}
         </button>
@@ -102,6 +104,7 @@ function ShopForm({ settings, onSaved }: { settings: ShopSettings; onSaved: (set
 }
 
 function Etsy({ status, onChange }: { status: EtsyStatus; onChange: (status?: EtsyStatus) => void }) {
+  const onThisComputer = useShop().access?.this_computer ?? true
   const { busy, error, run } = useSubmit()
   const [synced, setSynced] = useState<string | null>(null)
 
@@ -152,7 +155,7 @@ function Etsy({ status, onChange }: { status: EtsyStatus; onChange: (status?: Et
               ? `Last synced ${formatDateTime(status.last_sync_at)}${status.last_sync ? `: ${formatNumber(status.last_sync.rows_imported)} new, ${formatNumber(status.last_sync.rows_duplicate)} already here, ${formatNumber(status.last_sync.rows_unmatched)} needing a match` : ''}.`
               : 'Not synced yet.'}
           </p>
-          <div className="row">
+          <div className="inline">
             <button type="button" className="button primary" disabled={busy} onClick={sync}>
               {busy ? 'Working' : 'Sync now'}
             </button>
@@ -176,14 +179,15 @@ function Etsy({ status, onChange }: { status: EtsyStatus; onChange: (status?: Et
           <p>
             <StatusWord tone="neutral">Not connected</StatusWord>
           </p>
-          <p className="muted">
-            Connecting opens Etsy so you can approve access to your shop's orders. After that, new orders can be synced
-            without downloading a file.
-          </p>
-          <div className="row">
-            <button type="button" className="button primary" disabled={busy} onClick={connect}>
-              Connect to Etsy
-            </button>
+          <p className="muted">Once connected, new Etsy orders can be synced without downloading a file.</p>
+          <div className="inline">
+            {onThisComputer ? (
+              <button type="button" className="button" disabled={busy} onClick={connect}>
+                Connect to Etsy
+              </button>
+            ) : (
+              <p className="settings-status">Connect Etsy on the computer.</p>
+            )}
           </div>
         </>
       )}
@@ -241,6 +245,66 @@ function AssistantSettings({
   )
 }
 
+/** How to reach the app from a phone, and who is paired. What it shows depends on which device is asking. */
+function PhoneAccess() {
+  const { access, setAccess } = useShop()
+  const toast = useToast()
+  const [confirming, setConfirming] = useState(false)
+
+  if (!access) return <p className="card-note">This version of the app does not report phone access.</p>
+  if (!access.this_computer) {
+    return (
+      <p className="settings-status">
+        <StatusWord tone="ok">This phone is paired</StatusWord>
+      </p>
+    )
+  }
+  if (!access.phone_mode) {
+    return (
+      <div className="settings-text">
+        <p className="muted">To use the app from your phone at home, start it on the computer with this command:</p>
+        <p className="settings-command mono">jvaq serve --phone</p>
+      </div>
+    )
+  }
+  return (
+    <div className="settings-text">
+      <p className="muted">On your phone, on the same Wi-Fi, open:</p>
+      <p className="settings-command mono">{access.phone_url}</p>
+      <p className="muted">Then type this PIN:</p>
+      <p className="settings-pin mono" aria-label={`PIN ${(access.pin ?? '').split('').join(' ')}`}>
+        {access.pin}
+      </p>
+      <p className="muted">
+        {access.paired_devices === 0
+          ? 'No phone is paired yet.'
+          : `${access.paired_devices} ${access.paired_devices === 1 ? 'phone is' : 'phones are'} paired.`}
+      </p>
+      {access.paired_devices > 0 && (
+        <div className="inline">
+          <button type="button" className="button small" onClick={() => setConfirming(true)}>
+            Forget all phones
+          </button>
+        </div>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Forget all phones?"
+          confirmLabel="Forget them"
+          onClose={() => setConfirming(false)}
+          onConfirm={async () => {
+            setAccess(await api.access.forget())
+            setConfirming(false)
+            toast.done('All phones forgotten')
+          }}
+        >
+          Every paired phone will have to type the PIN again before it can use the app.
+        </ConfirmDialog>
+      )}
+    </div>
+  )
+}
+
 const THEMES: [choice: ThemeChoice, label: string][] = [
   ['system', 'Match this computer'],
   ['light', 'Light'],
@@ -274,25 +338,28 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="stack settings">
-        <Section title="Shop">
+      <div className="cards settings">
+        <Card title="Use on your phone">
+          <PhoneAccess />
+        </Card>
+        <Card title="Shop">
           <ResourceView resource={settings} skeleton={<SkeletonLines lines={3} />}>
             {(data) => <ShopForm settings={data} onSaved={saved} />}
           </ResourceView>
-        </Section>
-        <Section title="Etsy connection">
+        </Card>
+        <Card title="Etsy">
           <ResourceView resource={etsy} skeleton={<SkeletonLines lines={3} />}>
             {(status) => <Etsy status={status} onChange={(next) => (next ? etsy.setData(next) : etsy.reload())} />}
           </ResourceView>
-        </Section>
-        <Section title="Assistant">
+        </Card>
+        <Card title="Assistant">
           <ResourceView resource={settings} skeleton={<SkeletonLines lines={4} />}>
             {(data) => <AssistantSettings settings={data} onSaved={saved} />}
           </ResourceView>
-        </Section>
-        <Section title="Appearance">
+        </Card>
+        <Card title="Appearance">
           <Appearance />
-        </Section>
+        </Card>
       </div>
     </>
   )

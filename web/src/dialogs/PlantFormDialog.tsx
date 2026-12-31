@@ -88,7 +88,6 @@ export function PlantFormDialog({ plant, onSaved, onClose }: Props) {
       submitLabel={plant ? 'Save plant' : 'Add plant'}
       onSubmit={submit}
       onClose={onClose}
-      wide
     >
       <FieldRow>
         <Field label="Name" error={errors.name}>

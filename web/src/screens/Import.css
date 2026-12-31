@@ -4,7 +4,7 @@
   display: flex;
   justify-content: space-between;
   max-width: 520px;
-  margin: 0 0 28px;
+  margin: 0 0 22px;
   padding: 0;
   list-style: none;
 }
@@ -98,8 +98,9 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 14px;
   border: 1px solid var(--line);
+  background: var(--surface);
   border-bottom-width: 0;
   cursor: pointer;
   transition: background-color var(--smooth) var(--ease);
@@ -120,9 +121,9 @@
 
 .import-choice input {
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
   accent-color: var(--accent);
 }
 
@@ -188,30 +189,29 @@
 }
 
 .import-rows {
-  max-height: 420px;
-  overflow: auto;
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
+  max-height: 46dvh;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-y: auto;
 }
 
-.import-rows thead th {
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-}
-
-.import-rows th.num,
-.import-rows td.num {
-  width: 56px;
-  text-align: left;
+.import-summary {
+  white-space: normal;
 }
 
 .import-confirm {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 12px 24px;
   margin-top: 16px;
+}
+
+.import {
+  display: grid;
+  gap: 24px;
 }
 
 .import-result {

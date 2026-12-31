@@ -57,15 +57,14 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | '
   )
 }
 
-type SkeletonTableProps = { columns: number; rows?: number }
-
-/** A table-shaped placeholder: a header rule and rows of bars at the real row height. */
-export function SkeletonTable({ columns, rows = 8 }: SkeletonTableProps) {
+/** A placeholder shaped like a list of rows. */
+export function SkeletonRows({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="skeleton-table" style={{ gridTemplateColumns: `2fr repeat(${Math.max(columns - 1, 1)}, 1fr)` }}>
-      {Array.from({ length: (rows + 1) * columns }, (_, index) => (
-        <div key={index} className={index < columns ? 'skeleton-cell head' : 'skeleton-cell'}>
-          <span className="skeleton-bar" style={{ width: `${45 + ((index * 37) % 40)}%` }} />
+    <div className="skeleton-rows">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index}>
+          <span className="skeleton-bar" style={{ width: `${38 + ((index * 29) % 30)}%` }} />
+          <span className="skeleton-bar" style={{ width: `${22 + ((index * 17) % 25)}%` }} />
         </div>
       ))}
     </div>

@@ -55,6 +55,16 @@ export type Db = {
   settings: Settings
   etsy: EtsyStatus
   assistant: { available: boolean; reason: string | null }
+  /** Phone pairing, as the real server keeps it. */
+  access: {
+    phoneMode: boolean
+    thisComputer: boolean
+    paired: boolean
+    pin: string
+    wrongPins: number
+    lockedUntil: number
+    pairedDevices: number
+  }
 }
 
 export function nextId(db: Db): number {

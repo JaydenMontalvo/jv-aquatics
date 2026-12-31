@@ -8,8 +8,9 @@ const ASSISTANT_DELAY_MS = 2400
 
 /**
  * The transport used by `npm run dev:fixtures`. Add `?scenario=` to the address to see
- * the other states: `empty` (a brand-new shop), `offline` (the server cannot be reached)
- * and `no-assistant` (the assistant is not set up).
+ * the other states: `empty` (a brand-new shop), `offline` (the server cannot be reached),
+ * `no-assistant` (the assistant is not set up), `phone` (seen from a paired phone) and
+ * `unpaired` (a phone that has not entered the PIN yet; the fixture PIN is 246810).
  */
 export function createFixtureTransport(): Transport {
   const scenario = new URLSearchParams(window.location.search).get('scenario')
@@ -19,6 +20,10 @@ export function createFixtureTransport(): Transport {
       available: false,
       reason: 'The assistant needs an access key, and none has been added to the local config file.',
     }
+  }
+  if (scenario === 'phone' || scenario === 'unpaired') {
+    db.access.thisComputer = false
+    db.access.paired = scenario === 'phone'
   }
   const server = createMockServer(db, { assistantDelayMs: ASSISTANT_DELAY_MS })
   return async (method, path, body) => {

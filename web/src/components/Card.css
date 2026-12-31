@@ -1,0 +1,224 @@
+.card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.card-head a {
+  flex: none;
+  margin: -10px;
+  padding: 10px;
+  font-weight: 500;
+}
+
+.card-note {
+  color: var(--text-muted);
+}
+
+/* Screens are a column of cards on a phone and a grid on a wide screen. */
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px;
+  }
+
+  .cards > .span-all {
+    grid-column: 1 / -1;
+  }
+
+  .card {
+    padding: 20px;
+  }
+}
+
+.rows {
+  margin: 0 -16px -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li + li .row {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--row);
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+a.row,
+button.row {
+  cursor: pointer;
+  transition: background-color var(--quick) var(--ease);
+}
+
+a.row:hover,
+button.row:hover,
+a.row:active,
+button.row:active {
+  background: var(--sunken);
+  text-decoration: none;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 14.5px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.row-end {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+}
+
+.row > .chevron {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+/* A row that was just added or changed glows briefly; a removed one folds away. */
+.rows li.row-flash .row {
+  animation: row-flash 1.2s var(--ease) both;
+}
+
+@keyframes row-flash {
+  from,
+  25% {
+    background: var(--accent-wash);
+  }
+}
+
+.rows li.row-leaving {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: row-leave var(--smooth) var(--ease) both;
+}
+
+.rows li.row-leaving .row {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes row-leave {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .rows {
+    margin: 0 -20px -10px;
+  }
+
+  .row {
+    padding: 8px 20px;
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile-label {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tile-value {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+.tile-note {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Search and filters above a list. */
+.list-tools {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.list-foot {
+  margin-top: 16px;
+}
+
+@media (min-width: 720px) {
+  .list-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-width: 640px;
+  }
+}
+
+/* Lets loaded content place its own cards straight into the surrounding grid. */
+.cards > .cards-inline {
+  display: contents;
+}
+
+.tiles:has(> :nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}

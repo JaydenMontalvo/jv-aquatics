@@ -1,4 +1,5 @@
 import type {
+  Access,
   AdjustStockBody,
   AssistantStatus,
   Batch,
@@ -56,6 +57,12 @@ const remove = (path: string) => request<null>('DELETE', path)
 
 /** One function per endpoint in docs/api.md. */
 export const api = {
+  access: {
+    get: () => get<Access>('/api/access'),
+    pair: (pin: string) => post<Access>('/api/access/pair', { pin }),
+    forget: () => post<Access>('/api/access/forget'),
+  },
+
   dashboard: () => get<Dashboard>('/api/dashboard'),
 
   plants: {

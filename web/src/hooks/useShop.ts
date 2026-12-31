@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Settings } from '../types'
+import type { Access, Settings } from '../types'
 
 export type ShopCounts = { unmatchedSales: number; suggestions: number }
 
@@ -11,6 +11,9 @@ export type Shop = {
   counts: ShopCounts
   /** Call after anything that could change those numbers. */
   refreshCounts: () => void
+  /** Whether this is the computer or a phone, and how phones pair. Null if the server did not say. */
+  access: Access | null
+  setAccess: (access: Access) => void
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +28,8 @@ export const ShopContext = createContext<Shop>({
   setSettings: () => undefined,
   counts: { unmatchedSales: 0, suggestions: 0 },
   refreshCounts: () => undefined,
+  access: null,
+  setAccess: () => undefined,
 })
 
 export function useShop(): Shop {

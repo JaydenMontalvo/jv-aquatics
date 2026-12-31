@@ -63,7 +63,7 @@ describe('Markdown', () => {
     expect(out).toContain('<p>You have <strong>12 bundles</strong>.</p>')
     expect(out).toContain('<ul><li>one</li><li>two</li></ul>')
     expect(out).toContain('<th scope="col" class="num">A</th>')
-    expect(out).toContain('<td class="num">2</td>')
+    expect(out).toContain('<td class="num" data-label="B">2</td>')
   })
 
   it('never renders raw HTML', () => {
