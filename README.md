@@ -50,6 +50,7 @@ limits are enforced in code, not asked for in a prompt.
 | It has no other abilities | The model is run with its built-in tools switched off and only this app's tools allowed: no files, no shell, no web. |
 | It sees Etsy sales only if the owner allows it | Off by default. With it off, the read connection gets a temporary view that hides Etsy-sourced sales, so every query is filtered in one place, and each result tells the model what is missing. |
 | Other pages in the browser cannot use it | The app refuses requests that are not addressed to a local host name, and refuses any changing request that carries another site's origin. Listening on 127.0.0.1 alone does not stop a web page from sending it requests. |
+| A stranger on the same Wi-Fi cannot use it | Phone access is off unless asked for. When on, a device other than the computer reaches nothing under `/api` until it is paired with the PIN shown only on the computer. Five wrong PINs lock pairing for five minutes. The database keeps the SHA-256 of each device token, not the token. The host may be a literal private address, never a name, so DNS rebinding is still refused. |
 | The owner approves the change, not the model's account of it | Each suggestion shows a line written by the app from the stored values ("change the price of a bundle from $6.50 to $7.50"), separate from the model's own summary. Values are bounded. |
 
 The last row exists because Etsy's terms place limits on using data obtained from Etsy
@@ -155,8 +156,22 @@ jvaq demo      # a made-up shop to look around in (skip this for a real, empty s
 jvaq serve     # then open http://127.0.0.1:8420
 ```
 
-The app listens on this computer only. The database is one file under `data/local/`,
-which git ignores.
+By default the app listens on this computer only. The database is one file under
+`data/local/`, which git ignores.
+
+### Use it from a phone
+
+The interface is built for a phone first, because that is where a shop gets run.
+
+```bash
+jvaq serve --phone
+```
+
+That also answers on the home network and prints two things: the address to open on a
+phone that is on the same Wi-Fi, and a six-digit PIN made for this start. The phone asks
+for the PIN once and is then remembered for 180 days. "Add to Home Screen" gives it an
+icon like any other app. The computer has to be on, since that is where the data and
+the assistant live.
 
 **The assistant** needs the [Claude Code](https://claude.com/claude-code) command-line
 tool installed and signed in. Everything else works without it.
@@ -206,7 +221,11 @@ plumb --home evals/plumbline run evals/assistant.yaml --variant shipped-instruct
   shop, how hard each species is to grow, and search interest if a Google Trends file
   was imported. It cannot see what other sellers sell; no API offers that.
 - **Not carried over from version 1 yet:** tanks, water parameters and the care schedule.
-- **One user, one computer.** There is no sign-in and no sync between devices.
+- **One shop, one computer, one home network.** Phones reach the app over the home
+  Wi-Fi as plain HTTP, so it is not for use over the internet, and someone who can
+  already read traffic on that network could read the records going past. There are no
+  separate user accounts.
+- **Phone use was checked in a phone-sized browser, not on a physical phone.**
 - The demo data is made up. No real customer or sales data is in this repository.
 
 ## Licence
