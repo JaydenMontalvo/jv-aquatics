@@ -9,7 +9,12 @@ It runs on one computer, for one owner. Version 1 was a JavaFX desktop app
 ([JVManager](https://github.com/JaydenMontalvo/JVManager)); this is a rewrite as a local
 web app.
 
-![The assistant suggesting a price change: the app states exactly what will change, the assistant's reasons sit underneath, and the change shows as approved](docs/img/assistant.png)
+<p>
+  <img src="docs/img/phone-home.png" width="24%" alt="Home on a phone: three large buttons for logging a sale, counting stock and starting a batch, then a list of what needs attention and the last 30 days' takings">
+  <img src="docs/img/phone-sale.png" width="24%" alt="Logging a sale: the plant, a bundle stepper, the price, and the total beside the save button">
+  <img src="docs/img/phone-plants.png" width="24%" alt="Plants as a list of rows with stock in bundles and a status">
+  <img src="docs/img/phone-assistant.png" width="24%" alt="The assistant answering from the shop's records">
+</p>
 
 ## What it does
 
@@ -33,9 +38,7 @@ web app.
   should I propagate this week?" by calling tools over the shop's database. If something
   should change, it files a suggestion, and the owner approves or declines it.
 
-![Home screen: a one-sentence summary of the last 30 days, plants running low, sales waiting to be matched, overdue and upcoming propagation batches](docs/img/home.png)
-
-![What to grow next: species scored out of 100 with the reasons behind each score](docs/img/grow-next.png)
+![The same app on a computer: the dashboard with cards in a grid](docs/img/home.png)
 
 ## How the assistant is kept in its place
 
